@@ -203,6 +203,12 @@ func Install(o Options) error {
 	if err != nil {
 		return err
 	}
+	printPlan(o, p)
+	return install(o, p)
+}
+
+// printPlan prints what the registration will run and where its files are.
+func printPlan(o Options, p *Plan) {
 	if o.DryRun {
 		fmt.Fprintln(o.Out, "Dry run: nothing is written or changed.")
 		fmt.Fprintln(o.Out)
@@ -218,7 +224,6 @@ func Install(o Options) error {
 		fmt.Fprintf(o.Err, "warning: unlock.mode is \"password\". A service cannot prompt for the master password, so it can only start if ENVPIN_MASTER_PASSWORD is provided to it by the service manager. %s\n         Alternatively switch to a key file first: ep server rekey --to keyfile\n", passwordHint(p))
 	}
 	fmt.Fprintln(o.Out)
-	return install(o, p)
 }
 
 // ---------------------------------------------------------------------------

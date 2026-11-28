@@ -92,13 +92,14 @@ Move `ep` (or `ep.exe`) to a folder on your `PATH`, for example `~/.local/bin`.
 
 ### First run
 
-Run these commands. Each block is one terminal session.
+Run these commands in one terminal. `ep server install` starts the server in the background
+and sets it up to start automatically, so there is no window to keep open.
 
 Linux or macOS:
 
 ```sh
-ep server                                      # terminal 1: keep it running
-ep configure --yes                             # terminal 2: point the client at the server
+ep server install                              # start the server; prints the admin token
+ep configure --yes                             # point the client at the server
 ep login                                       # paste the admin token (see below)
 ep ping
 eval "$(ep shell init bash)"                   # use zsh if your shell is zsh
@@ -109,8 +110,8 @@ ep load --tag backend
 Windows (PowerShell):
 
 ```powershell
-ep server                                      # window 1: keep it running
-ep configure --yes                             # window 2: point the client at the server
+ep server install                              # start the server; prints the admin token
+ep configure --yes                             # point the client at the server
 ep login                                       # paste the admin token (see below)
 ep ping
 Invoke-Expression (& ep shell init powershell | Out-String)
@@ -120,15 +121,20 @@ ep load --tag backend
 
 That is the whole setup. Here is what each step does:
 
+- **The server.** `ep server install` sets the server up to start automatically (at sign-in on
+  Windows and macOS, as a user service on Linux) and starts it now. It needs no administrator
+  rights. `ep server status` shows whether it is running, `ep server stop` and `ep server start`
+  control it, and `ep server uninstall` removes the auto-start and keeps your data. To run it in
+  a terminal instead, use `ep server run`.
 - **The server address.** The server listens on `127.0.0.1`, port `7700`, by default. Only this
-  machine can reach it. For another host or port, start the server with `ep server --port
-  <port>` and point the client at it with `ep configure --host <host> --port <port>`.
-- **The admin token.** The first time the server starts, the terminal prints the admin token as a
-  line that starts with `Admin token (shown once):  epk_...`, and the web UI password. The same values
-  are saved to `admin-token.txt` in the data folder: the lines `admin_token=epk_...` and
-  `web_password=...`. The data folder is `~/.envpin/data` on Linux and macOS, and
-  `%APPDATA%\envpin\data` on Windows. When `ep login` asks for the token, paste the `epk_...`
-  value. Save the token and the web password in a password manager, then delete the file.
+  machine can reach it. Change the port in the server config file (`ep server status` shows where
+  it is) and point the client at it with `ep configure --host <host> --port <port>`.
+- **The admin token.** `ep server install` prints the admin token (`epk_...`) and the web UI
+  password. The same values are saved to `admin-token.txt` in the data folder: the lines
+  `admin_token=epk_...` and `web_password=...`. The data folder is `~/.envpin/data` on Linux and
+  macOS, and `%APPDATA%\envpin\data` on Windows. When `ep login` asks for the token, paste the
+  `epk_...` value. Save the token and the web password in a password manager, then delete the
+  file. Lost them later? `ep server reset-admin` issues new ones.
 - **The shell hook.** The `eval` (or `Invoke-Expression`) line lets `ep load` put secrets into
   your current shell. A program cannot change its parent shell, so envpin uses a small shell
   function. Add the same line to `~/.bashrc`, `~/.zshrc` or your PowerShell `$PROFILE` to keep it.
@@ -138,7 +144,7 @@ That is the whole setup. Here is what each step does:
 If `ep` is not found after the install, open a new terminal. On Linux and macOS, the installer
 puts the binary in `~/.local/bin`. Add that folder to your `PATH` if the installer tells you to.
 
-Need another install method, or the install on a service? See the
+Need another install method, or a machine-wide service? See the
 [install guide](docs/install.md).
 
 ## Usage

@@ -3,7 +3,7 @@
 This guide covers installing envpin, the first run, the shell hook, running the server as a
 service, changing the master key, the server configuration, and uninstalling.
 
-envpin is one binary. `ep` is the command line, and `ep server` runs the server.
+envpin is one binary. `ep` is the command line, and `ep server install` sets up and starts the server.
 It runs on Linux (amd64, arm64), macOS (Intel and Apple Silicon) and Windows (amd64).
 You need no other software.
 
@@ -201,20 +201,22 @@ archive.
 
 ## First run
 
-Start the server in a terminal:
+Install and start the server:
 
 ```sh
-ep server
+ep server install
 ```
 
-On the first start the server:
+This one command:
 
 1. creates the config file `envpin-server.yaml` with default settings,
-2. creates the data directory and a master key file (default unlock mode `keyfile`),
-3. creates the user `admin` with a random web UI password,
-4. creates an admin API token.
+2. sets the server up to start automatically (see [Run as a service](#run-as-a-service)),
+3. starts it in the background, so there is no terminal to keep open,
+4. on the first start, creates the data directory, a master key file (default unlock mode
+   `keyfile`), the user `admin` with a random web UI password, and an admin API token,
+5. prints the admin token and the web UI password, and how to connect.
 
-The admin token and the web UI password go into an owner-only file:
+The admin token and the web UI password are also in an owner-only file:
 
 ```text
 <data_dir>/admin-token.txt
@@ -222,14 +224,10 @@ The admin token and the web UI password go into an owner-only file:
 
 The default data directory is listed in [Default paths](#default-paths).
 
-The server prints the token and password on the screen only when its output is an interactive
-terminal. When the output goes to a service manager or a log file, it prints only the path to
-the file. Nothing secret goes into a log.
+The command prints the token and password only when its output is an interactive terminal. When
+the output is redirected, it prints only the path to the file. Nothing secret goes into a log.
 
-Open `admin-token.txt` and copy the value after `admin_token=`. The file also holds the web UI
-user (`admin`) and password (`web_password=`).
-
-Keep the server running. In a second terminal, point the client at the server and log in:
+Then point the client at the server and log in:
 
 ```sh
 ep configure
@@ -243,18 +241,33 @@ ep ping
   client config, which is readable by you only.
 - `ep ping` prints `status: ok` when everything works.
 
-The same file holds the only copy of the web UI password. Save both values in a password manager
-before you delete `admin-token.txt`.
-
-Check the install at any time with:
+`admin-token.txt` holds the only copy of the web UI password. Save both values in a password
+manager before you delete the file. If you lose them, issue new ones:
 
 ```sh
-ep status
+ep server reset-admin
+```
+
+It gives the `admin` user a new token and a new web password and revokes that user's old tokens.
+Other users and all stored data stay as they are. Run it on the machine that holds the data. A
+lost master key cannot be reset; only a backup helps then.
+
+Check the server at any time with:
+
+```sh
+ep server status
 ep show version
 ```
 
-`ep show version` also needs the server. Without it, the command prints the client version
-and an error.
+`ep server status` shows whether the server is running and installed, its version and address,
+and where its files are. `ep show version` also needs the server. Without it, the command
+prints the client version and an error.
+
+To run the server in a terminal instead (it stops with `Ctrl+C`):
+
+```sh
+ep server run
+```
 
 ## Shell hook
 
@@ -309,10 +322,17 @@ If the hook is missing, `ep load` prints the line to add. It also suggests
 
 ## Run as a service
 
-`ep server install` sets up envpin to start at boot or login. It does not start the server
-for you. After the install, the command prints the exact start, status, log and remove commands.
+`ep server install` sets the server up to start automatically and starts it. The commands to
+control it are the same on every system:
 
-Preview first. This writes nothing:
+```sh
+ep server status       # running? installed? version, address, file locations
+ep server stop
+ep server start
+ep server uninstall    # stop it and remove the auto-start; data is kept
+```
+
+Preview the install first. This writes nothing:
 
 ```sh
 ep server install --dry-run
@@ -322,7 +342,6 @@ ep server install --dry-run
 
 ```sh
 ep server install
-systemctl --user daemon-reload && systemctl --user enable --now envpin
 systemctl --user status envpin
 journalctl --user -u envpin -f
 ```
@@ -341,7 +360,6 @@ ran `sudo` (`SUDO_USER`):
 
 ```sh
 sudo ep server install --system
-sudo systemctl daemon-reload && sudo systemctl enable --now envpin
 sudo systemctl status envpin
 sudo journalctl -u envpin -f
 ```
@@ -352,7 +370,6 @@ The system unit is `/etc/systemd/system/envpin.service`.
 
 ```sh
 ep server install
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.envpin.server.plist
 launchctl print gui/$(id -u)/dev.envpin.server
 tail -f ~/Library/Logs/envpin/envpin.err.log ~/Library/Logs/envpin/envpin.out.log
 ```
@@ -367,21 +384,26 @@ If you install again while the agent is loaded, unload it first:
 launchctl bootout gui/$(id -u)/dev.envpin.server
 ```
 
-### Windows (Windows service)
-
-Windows needs one extra step. Run the server once in a normal terminal first, so that you see
-the first-run admin credentials and the data files belong to you:
-
-```powershell
-ep server
-```
-
-Stop it with `Ctrl+C`. Then open PowerShell **as Administrator** and run:
+### Windows (starts at sign-in)
 
 ```powershell
 ep server install
-Start-Service envpin
-Get-Service envpin
+```
+
+No Administrator rights are needed. The install adds an entry that starts the server in the
+background when you sign in (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value
+`envpin`), and starts it now. The server's log is `server.log` in the data directory. It holds
+start and stop messages, warnings and one line per request, never a secret.
+
+#### Windows service (starts at boot)
+
+To run the server before anyone signs in, install a Windows service instead. Run the normal
+install once first, so the data files and the first-run credentials belong to you, then remove
+it and open PowerShell **as Administrator**:
+
+```powershell
+ep server uninstall
+ep server install --system
 ```
 
 The service is named `envpin`. It starts automatically and runs as `LocalSystem`. The install
@@ -391,12 +413,11 @@ config file, so the service can read them. Nobody else gains access.
 If a service starts first, it creates the admin credentials file as SYSTEM. Then only an
 elevated prompt can take ownership and read that file.
 
-View the logs and remove the service:
+View the service's log, and remove it:
 
 ```powershell
 Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='envpin'} -MaxEvents 20 | Format-List TimeCreated, Message
-Stop-Service envpin
-sc.exe delete envpin
+ep server uninstall
 ```
 
 The Windows event log holds start and stop events and warnings. It never holds requests or
@@ -432,7 +453,7 @@ Start the server with the password. On an interactive terminal it asks for the p
 scripts, set `ENVPIN_MASTER_PASSWORD`:
 
 ```sh
-ENVPIN_MASTER_PASSWORD='use-a-long-passphrase' ep server
+ENVPIN_MASTER_PASSWORD='use-a-long-passphrase' ep server run
 ```
 
 Switch back to a key file. The `--key-file` path is the new key file. It is adopted if it already
@@ -530,7 +551,7 @@ To accept clients from other machines, you must turn on TLS. The server refuses 
 address other than loopback without TLS:
 
 ```sh
-ep server --address 0.0.0.0 --tls --allowed-cidrs 10.0.0.0/8
+ep server run --address 0.0.0.0 --tls --allowed-cidrs 10.0.0.0/8
 ```
 
 - Without `--tls-cert` and `--tls-key`, the server creates a self-signed certificate on the first
@@ -599,32 +620,16 @@ On Windows, stop the server first. The installer cannot replace `ep.exe` while i
 
 ## Uninstall
 
-envpin has no uninstall command. Remove the parts you installed, in this order.
+Remove the parts you installed, in this order.
 
-1. Stop and remove the service:
+1. Stop the server and remove the auto-start:
 
    ```sh
-   # Linux, user service
-   systemctl --user disable --now envpin
-   rm ~/.config/systemd/user/envpin.service
-   systemctl --user daemon-reload
-
-   # Linux, system service (root)
-   sudo systemctl disable --now envpin
-   sudo rm /etc/systemd/system/envpin.service
-   sudo systemctl daemon-reload
-
-   # macOS
-   launchctl bootout gui/$(id -u)/dev.envpin.server
-   rm ~/Library/LaunchAgents/dev.envpin.server.plist
+   ep server uninstall
    ```
 
-   On Windows, in an elevated PowerShell:
-
-   ```powershell
-   Stop-Service envpin
-   sc.exe delete envpin
-   ```
+   For a machine-wide service, run it with `sudo` (Linux) or from an elevated PowerShell
+   (Windows).
 
 2. Remove the shell hook line from `~/.bashrc`, `~/.bash_profile`, `~/.zshrc` or `$PROFILE`.
 

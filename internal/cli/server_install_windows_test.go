@@ -11,7 +11,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// A real install from a non-elevated prompt must fail before creating the config file
+// A real Windows-service install (--system) from a non-elevated prompt must fail before creating the config file
 // or printing the plan.
 func TestServerInstallNotElevatedHasNoSideEffects(t *testing.T) {
 	if windows.GetCurrentProcessToken().IsElevated() {
@@ -19,7 +19,7 @@ func TestServerInstallNotElevatedHasNoSideEffects(t *testing.T) {
 	}
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "sub", "envpin-server.yaml")
-	out, errOut, err := runInstallCmd(t, "--config", cfg)
+	out, errOut, err := runInstallCmd(t, "--system", "--config", cfg)
 	if err == nil || !strings.Contains(err.Error(), "elevated (Administrator) PowerShell") {
 		t.Fatalf("want the elevation error, got %v", err)
 	}

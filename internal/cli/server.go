@@ -81,11 +81,11 @@ func loadServerConfig(fs *pflag.FlagSet, stderr io.Writer) (*config.Server, erro
 	return cfg, nil
 }
 
-func newServerCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "server",
-		Short: "Run the ep server",
-		Long: `Run the ep server: the encrypted store, the REST API, the web UI and the MCP endpoint.
+// serverRunLong describes the foreground server (shared by `ep server run` and the
+// compatibility form `ep server --flag ...`).
+const serverRunLong = `Run the ep server in this terminal: the encrypted store, the REST API, the web UI
+and the MCP endpoint. Most people do not need this: 'ep server install' sets the server
+up to start automatically and starts it.
 
 By default it listens on 127.0.0.1:7700 only. To accept remote clients set
 --address 0.0.0.0 (or an interface address) together with --tls: the server refuses
@@ -103,36 +103,94 @@ On first run the server creates an "admin" user with an admin token and a web pa
 saved owner-only to <data dir>/admin-token.txt. They are also printed once when the
 server runs in an interactive terminal (never into service logs or redirected output).
 
-Stop it with Ctrl+C (SIGINT) or SIGTERM; in-flight requests are finished first.`,
-		Example: `  ep server
-  ep server --port 8800
-  ep server --address 0.0.0.0 --tls --allowed-cidrs 10.0.0.0/8
-  ep server rekey --to password
-  ep server install --dry-run`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if service.IsService() {
-				// Started by the Windows service manager (`ep server install`):
-				// stop on Stop/Shutdown instead of waiting for a signal.
-				return service.RunService(service.Name, func(ctx context.Context, stdout, stderr io.Writer) error {
-					cfg, err := loadServerConfig(cmd.Flags(), stderr)
-					if err != nil {
-						return err
-					}
-					return app.Serve(ctx, cfg, stdout, stderr, servicePrompt)
-				})
-			}
-			cfg, err := loadServerConfig(cmd.Flags(), cmd.ErrOrStderr())
+Stop it with Ctrl+C (SIGINT) or SIGTERM; in-flight requests are finished first.`
+
+// runServer runs the server in the foreground until it is stopped.
+func runServer(cmd *cobra.Command) error {
+	if service.IsService() {
+		// Started by the Windows service manager: stop on Stop/Shutdown instead of
+		// waiting for a signal.
+		return service.RunService(service.Name, func(ctx context.Context, stdout, stderr io.Writer) error {
+			cfg, err := loadServerConfig(cmd.Flags(), stderr)
 			if err != nil {
 				return err
 			}
-			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
-			defer stop()
-			return app.Serve(ctx, cfg, cmd.OutOrStdout(), cmd.ErrOrStderr(), terminalPrompt)
+			return app.Serve(ctx, cfg, stdout, stderr, servicePrompt)
+		})
+	}
+	cfg, err := loadServerConfig(cmd.Flags(), cmd.ErrOrStderr())
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return app.Serve(ctx, cfg, cmd.OutOrStdout(), cmd.ErrOrStderr(), terminalPrompt)
+}
+
+func newServerCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "server",
+		Short: "Install, check and control the ep server",
+		Long: `The ep server holds the encrypted store and serves the REST API, the web UI and the
+MCP endpoint.
+
+  ep server install       set it up to start automatically, start it, show the credentials
+  ep server status        is it installed and running? version, address, file locations
+  ep server stop | start  stop or start the installed server
+  ep server reset-admin   lost the admin token or web password? issue new ones
+  ep server uninstall     remove the auto-start (your data is kept)
+  ep server run           run it in this terminal instead (stops with Ctrl+C)
+
+'ep server' alone shows the status and this list.`,
+		Example: `  ep server install
+  ep server status
+  ep server run --port 8800
+  ep server rekey --to password`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			// Compatibility: service units written by earlier versions, and `ep server
+			// --port ...`, run the server. A bare `ep server` shows where things stand.
+			if service.IsService() || anyLocalFlagSet(cmd) {
+				return runServer(cmd)
+			}
+			if err := printServerStatus(cmd, false); err != nil {
+				return err
+			}
+			fmt.Fprintln(cmd.OutOrStdout())
+			return cmd.Help()
 		},
 	}
 	config.BindServerFlags(cmd.Flags())
+	cmd.Flags().VisitAll(func(f *pflag.Flag) { f.Hidden = true }) // documented on `ep server run`
 	addServerSubcommands(cmd)
+	return cmd
+}
+
+// anyLocalFlagSet reports whether one of the command's own flags was given.
+func anyLocalFlagSet(cmd *cobra.Command) bool {
+	set := false
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if f.Changed {
+			set = true
+		}
+	})
+	return set
+}
+
+func init() { registerServerSub(newServerRunCmd) }
+
+func newServerRunCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "run",
+		Short: "Run the server in this terminal",
+		Long:  serverRunLong,
+		Example: `  ep server run
+  ep server run --port 8800
+  ep server run --address 0.0.0.0 --tls --allowed-cidrs 10.0.0.0/8`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error { return runServer(cmd) },
+	}
+	config.BindServerFlags(cmd.Flags())
 	return cmd
 }
 

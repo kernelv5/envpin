@@ -123,8 +123,8 @@ mcp:
 Or with flags and environment variables:
 
 ```sh
-ep server --mcp-allow-run --mcp-run-allowlist "npm test,pytest"
-ENVPIN_MCP_ALLOW_RUN=true ENVPIN_MCP_RUN_ALLOWLIST="npm test,pytest" ep server
+ep server run --mcp-allow-run --mcp-run-allowlist "npm test,pytest"
+ENVPIN_MCP_ALLOW_RUN=true ENVPIN_MCP_RUN_ALLOWLIST="npm test,pytest" ep server run
 ```
 
 Arguments:

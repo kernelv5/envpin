@@ -3,6 +3,37 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- `ep server install` now does the whole setup in one step: it registers the auto-start, starts
+  the server and prints the admin credentials and how to connect. On Windows the default no
+  longer needs Administrator rights: the server starts in the background at sign-in.
+  `--system` installs the Windows service (elevated), as before.
+- `ep server` alone now shows the server's status and the list of server commands instead of
+  starting the server. Use `ep server run` for a server in the terminal. `ep server` with
+  flags (for example `ep server --config <path>`, as existing service files call it) still
+  runs the server.
+
+### Added
+
+- `ep server status`: running or not, installed or not, version, address and file locations;
+  offers to install when nothing is set up.
+- `ep server start`, `ep server stop`, `ep server uninstall` (data is kept).
+- `ep server reset-admin`: a new admin token and web password when they are lost.
+- The installers print step-by-step instructions built around `ep server install`.
+
+### Fixed
+
+- `ep run` on macOS without a terminal: signals now reach the whole command tree, once.
+
+### Not verified
+
+- `ep server install`, `start`, `stop` and `uninstall` were run for real on Windows only. The
+  Linux (systemd) and macOS (launchd) paths are covered by unit tests of the generated files,
+  not by a real install.
+
 ## [1.0.0] - 2026-11-28
 
 First release. Server, CLI, web UI and MCP endpoint ship in one binary and share one version.

@@ -190,15 +190,14 @@ Get started
 ===========
 If "ep" is not found, open a new terminal first.
 
-Step 1. Start the server  (terminal 1: leave it open)
+Step 1. Install and start the server
 
-    ep server
+    ep server install
 
-  The first start prints your admin token (epk_...) and the web UI password.
-  Copy the token. Both are also saved in:
-    ~/.envpin/data/admin-token.txt
+  It starts the server in the background and sets it to start automatically.
+  It prints your admin token (epk_...) and the web UI password: copy the token.
 
-Step 2. Connect and log in  (terminal 2)
+Step 2. Connect and log in
 
     ep configure --yes
     ep login          # paste the admin token when asked
@@ -220,8 +219,8 @@ Step 4. Turn on "ep load" for your shell  (once)
 
 Good to know
   - Web UI:  http://127.0.0.1:7700  (user "admin" and the web password from step 1)
-  - Do not want to keep terminal 1 open? Run the server as a service:
-      ep server install --dry-run
+  - Check the server:            ep server status
+  - Lost the token or password:  ep server reset-admin
   - Guide:   https://github.com/kernelv5/envpin/blob/main/docs/install.md
 EOF
 }

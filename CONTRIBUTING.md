@@ -61,7 +61,7 @@ under them.
 export TMP_ET=$(mktemp -d)
 export ENVPIN_CONFIG="$TMP_ET/envpin-server.yaml" ENVPIN_CLIENT_CONFIG="$TMP_ET/client.yaml"
 export ENVPIN_STORAGE_DATA_DIR="$TMP_ET/data" ENVPIN_UNLOCK_KEY_FILE="$TMP_ET/master.key"
-go run ./cmd/ep server --port 7800
+go run ./cmd/ep server run --port 7800
 ```
 
 On Windows (PowerShell):

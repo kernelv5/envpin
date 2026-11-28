@@ -725,7 +725,96 @@ ep completion powershell | Out-String | Invoke-Expression
 
 ### `ep server`
 
-Runs the server: the encrypted store, the REST API, the web UI and the MCP endpoint.
+Shows the server's status and the list of server commands. It does not start anything.
+
+```sh
+ep server
+```
+
+For compatibility, `ep server` followed by flags (for example `ep server --config <file>`, as
+service files written by version 1.0 call it) runs the server like `ep server run`.
+
+### `ep server install`
+
+Sets the server up to start automatically, starts it now, and prints the admin credentials and
+how to connect. Run it once; there is no terminal to keep open.
+
+| Flag | Meaning |
+| --- | --- |
+| `--dry-run` | Print what would be set up. Change nothing. |
+| `--system` | Install machine-wide: a systemd system unit on Linux (needs root), a Windows service on Windows (needs Administrator) |
+| `--config <file>` | Path to `envpin-server.yaml` (created with defaults if missing) |
+
+```sh
+ep server install
+ep server install --dry-run
+sudo ep server install --system
+```
+
+Without `--system` no administrator rights are needed: a systemd user service on Linux, a
+launchd agent on macOS, a start-at-sign-in entry on Windows. The admin token and the web
+password are printed only on an interactive terminal; otherwise the command names the file that
+holds them. See the [install guide](install.md#run-as-a-service) for each operating system.
+
+### `ep server status`
+
+Shows whether the server is running and installed, its version and address, and where its
+configuration, data and master key are. Nothing secret is shown. If the server is not installed
+and you are at a terminal, it offers to install it.
+
+| Flag | Meaning |
+| --- | --- |
+| `--config <file>` | Path to `envpin-server.yaml` (default: the installed server's) |
+
+```sh
+ep server status
+```
+
+### `ep server start`
+
+Starts the installed server and waits until it answers.
+
+```sh
+ep server start
+```
+
+### `ep server stop`
+
+Stops the installed server. It starts again at the next sign-in or boot.
+
+```sh
+ep server stop
+```
+
+### `ep server uninstall`
+
+Stops the installed server and removes the auto-start. The configuration, the data and the
+master key are kept.
+
+```sh
+ep server uninstall
+```
+
+### `ep server reset-admin`
+
+Issues a new admin token and a new web UI password, for when they are lost. The `admin` user's
+old tokens stop working. Other users, their tokens and all stored data stay as they are. Run it
+on the machine that holds the data; an installed server is stopped for a moment and started
+again. A lost master key cannot be reset.
+
+| Flag | Meaning |
+| --- | --- |
+| `--yes` | Do not ask for confirmation |
+| `--config <file>` | Path to `envpin-server.yaml` (default: the installed server's) |
+
+```sh
+ep server reset-admin
+```
+
+### `ep server run`
+
+Runs the server in this terminal: the encrypted store, the REST API, the web UI and the MCP
+endpoint. Most people use `ep server install` instead.
 
 By default it listens on `127.0.0.1:7700`. Stop it with `Ctrl+C` (SIGINT) or SIGTERM. In-flight
 requests finish first.
@@ -754,29 +843,10 @@ Precedence: flag, then environment variable, then config file, then default.
 The server refuses to start on a non-loopback address without `--tls`.
 
 ```sh
-ep server
-ep server --port 8800
-ep server --address 0.0.0.0 --tls --allowed-cidrs 10.0.0.0/8
+ep server run
+ep server run --port 8800
+ep server run --address 0.0.0.0 --tls --allowed-cidrs 10.0.0.0/8
 ```
-
-### `ep server install`
-
-Installs envpin as a service that starts at boot or login. It does not start the service.
-
-| Flag | Meaning |
-| --- | --- |
-| `--dry-run` | Print what would be written or created. Change nothing. |
-| `--system` | Linux: install a system-wide unit in `/etc/systemd/system` (needs root) instead of a user unit |
-| `--config <file>` | Path to `envpin-server.yaml` (created with defaults if missing) |
-
-```sh
-ep server install --dry-run
-ep server install
-sudo ep server install --system
-```
-
-On Windows, run it from an elevated (Administrator) PowerShell. See the
-[install guide](install.md#run-as-a-service) for each operating system.
 
 ### `ep server rekey`
 
@@ -788,8 +858,8 @@ Secrets are not re-encrypted. The server must not be running.
 | `--to <keyfile\|password>` | New unlock mode (required) |
 | `--key-file <file>` | Key file mode: an existing key file to adopt, or where to create the new one |
 
-All other `ep server` flags apply too (for example `--data-dir` and `--config`; see
-[`ep server`](#envpin-server)).
+All other `ep server run` flags apply too (for example `--data-dir` and `--config`; see
+[`ep server run`](#ep-server-run)).
 
 - `--to keyfile` switches to a master key file. Without `--key-file`, a new key is written to the
   configured `unlock.key_file`.

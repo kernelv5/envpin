@@ -5,7 +5,6 @@ import (
 	"os"
 
 	"github.com/kernelv5/envpin/internal/config"
-	"github.com/kernelv5/envpin/internal/service"
 	"github.com/spf13/cobra"
 )
 
@@ -15,50 +14,35 @@ func newServerInstallCmd() *cobra.Command {
 	var system, dryRun bool
 	cmd := &cobra.Command{
 		Use:   "install [--system] [--dry-run] [--config path]",
-		Short: "Install envpin as a service (systemd, launchd or Windows service)",
-		Long: `Install the ep server as a service that starts at boot or login and runs
-` + "`ep server --config <path>`" + ` with the absolute path of this binary and of the
-server config file (created with defaults if missing).
+		Short: "Set the server up to start automatically, start it and show the credentials",
+		Long: `Set the ep server up to start automatically, start it now, and show the admin
+credentials and how to connect. Run it once; you do not need to keep a terminal open.
 
-  Linux    a systemd user unit at ~/.config/systemd/user/envpin.service (no root needed).
-           --system writes /etc/systemd/system/envpin.service instead (needs root; the
-           service runs as the invoking user, i.e. SUDO_USER).
-  macOS    a launchd agent at ~/Library/LaunchAgents/dev.envpin.server.plist, logging to
+  Linux    a systemd user service (~/.config/systemd/user/envpin.service), no root
+           needed. --system installs a system-wide unit instead (run with sudo; the
+           service runs as the invoking user).
+  macOS    a launchd agent (~/Library/LaunchAgents/dev.envpin.server.plist), logging to
            ~/Library/Logs/envpin/.
-  Windows  a service named "envpin" (automatic start, LocalSystem). Run it from an
-           elevated (Administrator) PowerShell. SYSTEM is added to the owner-only access
-           lists of the data directory, the key file and the config file so the service
-           can read them.
+  Windows  an entry that starts the server in the background when you sign in. No
+           Administrator rights are needed; the log is <data dir>\server.log.
+           --system installs a Windows service instead (starts at boot, runs as
+           LocalSystem; run it from an elevated PowerShell).
 
-With unlock.mode "password" a service cannot prompt for the master password: provide
-ENVPIN_MASTER_PASSWORD through the service manager (the command shows how), or switch
-to keyfile mode with 'ep server rekey --to keyfile'.
+With unlock.mode "password" an automatically started server cannot ask for the master
+password: provide ENVPIN_MASTER_PASSWORD to it, or switch to a key file first with
+'ep server rekey --to keyfile'.
 
-The service is not started automatically. After installing, the exact commands to start
-it, check its status, read its logs and remove it are printed. --dry-run prints
-everything that would be written or created and changes nothing.`,
-		Example: `  ep server install --dry-run
-  ep server install
+--dry-run prints what would be set up and changes nothing. To undo: ep server uninstall.`,
+		Example: `  ep server install
+  ep server install --dry-run
   sudo ep server install --system`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			out, errw := cmd.OutOrStdout(), cmd.ErrOrStderr()
-			// Fail before anything is loaded, created or printed.
-			if err := service.Preflight(system, dryRun); err != nil {
-				return err
-			}
-			if note := service.AdoptInvokingUser(system); note != "" {
-				fmt.Fprintln(errw, note)
-			}
-			cfg, err := loadInstallConfig(cmd, dryRun)
-			if err != nil {
-				return err
-			}
-			return service.Install(service.Options{Cfg: cfg, System: system, DryRun: dryRun, Out: out, Err: errw})
+			return installServer(cmd, system, dryRun)
 		},
 	}
 	cmd.Flags().String("config", "", "path to envpin-server.yaml (env: ENVPIN_CONFIG)")
-	cmd.Flags().BoolVar(&system, "system", false, "Linux: install a system-wide unit in /etc/systemd/system (needs root) instead of a user unit")
+	cmd.Flags().BoolVar(&system, "system", false, "install machine-wide: a systemd system unit on Linux (needs root), a Windows service on Windows (needs Administrator)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print what would be written or created, change nothing")
 	return cmd
 }
