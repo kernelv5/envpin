@@ -76,6 +76,29 @@ ep configure --host 127.0.0.1 --scheme http
 ep configure --host 10.0.0.5 --trust-fingerprint 3f1c...e9a0
 ```
 
+### `ep uninstall`
+
+Removes envpin from this machine: it stops the server and removes its auto-start (if a server is
+installed here), then removes the `ep` program. On Windows it also removes the program's folder
+and its entry in your user `PATH`, when the folder holds nothing else. Data is kept.
+
+| Flag | Meaning |
+| --- | --- |
+| `--purge` | Also delete all data: every secret, the master key, the server config and your saved login. Cannot be undone. Asks you to type the word `purge`. |
+| `--dry-run` | List what would be removed and change nothing |
+| `-y`, `--yes` | Do not ask for confirmation |
+
+The command refuses to run while a server that was not set up with `ep server install` is
+running here; stop that server first. It never changes your shell profile: it names the files
+that hold the shell hook line so you can remove it. See
+[Uninstall](install.md#uninstall) for details.
+
+```sh
+ep uninstall --dry-run
+ep uninstall
+ep uninstall --purge
+```
+
 ### `ep login`
 
 Reads a token from `ENVPIN_TOKEN` or a hidden prompt, checks it with the server, and stores it in

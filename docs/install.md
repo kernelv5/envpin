@@ -581,8 +581,8 @@ Paths on Linux and macOS are the same, except for the note below. `~` is your ho
 | Self-signed TLS certificate | `<data_dir>/tls` | `<data_dir>\tls` |
 | Client config (token, server, workspace) | `~/.envpin/config.yaml` | `%USERPROFILE%\.envpin\config.yaml` |
 | Binary (installer) | `~/.local/bin/ep` | `%LOCALAPPDATA%\Programs\envpin\ep.exe` |
-| User service | `~/.config/systemd/user/envpin.service` | Windows service `ep` |
-| System service | `/etc/systemd/system/envpin.service` | Windows service `ep` |
+| User service | `~/.config/systemd/user/envpin.service` | Run entry `envpin` (starts at sign-in) |
+| System service | `/etc/systemd/system/envpin.service` | Windows service `envpin` |
 | macOS agent | `~/Library/LaunchAgents/dev.envpin.server.plist` | not applicable |
 | macOS agent logs | `~/Library/Logs/envpin/` | not applicable |
 
@@ -628,40 +628,33 @@ server (`ep server stop`, or `Ctrl+C` in its window) and run the installer again
 
 ## Uninstall
 
-Remove the parts you installed, in this order.
+One command removes envpin from the machine:
 
-1. Stop the server and remove the auto-start:
+```sh
+ep uninstall --dry-run     # see what would be removed; changes nothing
+ep uninstall               # remove the server's auto-start and the program; keep the data
+ep uninstall --purge       # also delete every secret, the master key, the config and the login
+```
 
-   ```sh
-   ep server uninstall
-   ```
+- `ep uninstall` stops the server and removes its auto-start if a server is installed here, then
+  removes the `ep` program. On Windows it also removes the program's folder and that folder's
+  entry in your user `PATH`, when the folder holds nothing else. Your data stays, so installing
+  envpin again brings everything back.
+- `ep uninstall --purge` also deletes the data. That is every secret and the master key, and it
+  cannot be undone. Make a backup first with `ep backup` if you may need the secrets again. The
+  command lists what it deletes and asks you to type the word `purge`.
+- Folders named `envpin` or `.envpin` are deleted whole. If you moved the data directory or a
+  file somewhere else in the server config, only envpin's own files in that place are deleted.
+- On a machine that is only a client, there is no server and no secret data: the command removes
+  the program, and with `--purge` the saved login.
+- For a machine-wide service, run it with `sudo` (Linux) or from an elevated PowerShell (Windows).
 
-   For a machine-wide service, run it with `sudo` (Linux) or from an elevated PowerShell
-   (Windows).
+Two things are left for you:
 
-2. Remove the shell hook line from `~/.bashrc`, `~/.bash_profile`, `~/.zshrc` or `$PROFILE`.
+1. The shell hook line in `~/.bashrc`, `~/.bash_profile`, `~/.zshrc` or `$PROFILE`. The command
+   names the files where it found one. Remove the line, or every new shell reports that `ep` is
+   not found.
+2. Backup files (`.etb`) and key files you made yourself.
 
-3. Remove the binary:
-
-   ```sh
-   rm ~/.local/bin/ep            # or the path you installed to
-   ```
-
-   ```powershell
-   Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\envpin"
-   ```
-
-   On Windows, also remove `%LOCALAPPDATA%\Programs\envpin` from your user `PATH`.
-
-4. Delete the data, only if you no longer need it. This deletes every secret and the master key.
-   Make a backup first.
-
-   ```sh
-   rm -rf ~/.envpin ~/Library/Logs/envpin   # Linux and macOS
-   ```
-
-   ```powershell
-   Remove-Item -Recurse "$env:APPDATA\envpin", "$env:USERPROFILE\.envpin"   # Windows
-   ```
-
-5. Delete any backup files (`.etb`) and key files you made, once you no longer need them.
+To remove only the server and keep the program (for example to use this machine as a client),
+use `ep server uninstall`.

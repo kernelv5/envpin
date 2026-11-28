@@ -383,6 +383,7 @@ with everything in place.`,
 			out := cmd.OutOrStdout()
 			fmt.Fprintln(out, "Removed. The server no longer starts automatically.")
 			fmt.Fprintf(out, "Your data is still in %s.\n", cfg.Storage.DataDir)
+			fmt.Fprintln(out, "To remove envpin from this machine completely, see: ep uninstall --help")
 			return nil
 		},
 	}

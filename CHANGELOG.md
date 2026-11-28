@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [1.2.0] - 2026-11-28
 
+### Added
+
+- `ep uninstall`: removes the server's auto-start and the program in one step and keeps the
+  data. `ep uninstall --purge` also deletes every secret, the master key, the configuration
+  and the saved login, after you type the word `purge`. `--dry-run` lists what would be
+  removed. The shell hook line in your profile is left for you to remove.
+
 ### Changed
 
 - `ep configure` now also logs you in: after the server address it asks for your token

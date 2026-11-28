@@ -85,6 +85,22 @@ try {
     $o = Ep server uninstall; $unRc = $rc; $st = Ep server status --config $cfg
     $left = (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).envpin
     Check ($unRc -eq 0 -and -not $left -and $st -match 'Server:\s+not running' -and $st -match 'Auto-start:\s+not installed' -and (Test-Path "$root\data\envpin.db")) 'uninstall removes the auto-start and keeps the data' "$o$st"
+
+    # Full removal. It deletes the per-user envpin folders, so it runs on CI runners only.
+    if ($env:CI -eq 'true') {
+        Ep server install --config $cfg | Out-Null
+        $o = Ep uninstall --purge --dry-run
+        Check ($rc -eq 0 -and $o -match 'Dry run: nothing was changed' -and (Test-Path "$root\data\envpin.db") -and (Test-Path $exe)) 'uninstall --purge --dry-run lists and changes nothing' $o
+
+        $o = Ep uninstall --purge
+        Check ($rc -ne 0 -and (Test-Path "$root\data\envpin.db") -and (Test-Path $exe)) 'uninstall --purge without the confirmation changes nothing' $o
+
+        $o = Ep uninstall --purge --yes; $unRc = $rc
+        foreach ($i in 1..40) { if (-not (Test-Path $exe)) { break }; Start-Sleep -Milliseconds 500 }
+        $left = (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).envpin
+        $gone = -not (Test-Path $exe) -and -not (Test-Path "$root\bin") -and -not (Test-Path "$root\data") -and -not (Test-Path "$root\master.key") -and -not (Test-Path $cfg) -and -not (Test-Path "$root\client.yaml") -and -not (Test-Path "$env:APPDATA\envpin") -and -not (Test-Path "$env:USERPROFILE\.envpin")
+        Check ($unRc -eq 0 -and -not $left -and $gone) 'uninstall --purge removes the server, the program, the data and the config' $o
+    }
 }
 finally {
     $v = (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).envpin

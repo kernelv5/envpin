@@ -111,5 +111,23 @@ st=$("$BIN" server status --config "$CFG" 2>&1 </dev/null)
 check $? "uninstall removes the auto-start and keeps the data" "$out
 $st"
 
+# Full removal. It deletes the per-user envpin folders, so it runs on CI runners only.
+if [ "${CI:-}" = true ]; then
+  "$BIN" server install --config "$CFG" </dev/null >/dev/null 2>&1
+  out=$("$BIN" uninstall --purge --dry-run 2>&1 </dev/null); rc=$?
+  { [ $rc = 0 ] && has "$out" "Dry run: nothing was changed." && [ -f "$ROOT/data/envpin.db" ] && [ -x "$BIN" ]; }
+  check $? "uninstall --purge --dry-run lists and changes nothing" "$out"
+
+  out=$("$BIN" uninstall --purge 2>&1 </dev/null); rc=$?
+  { [ $rc != 0 ] && [ -f "$ROOT/data/envpin.db" ] && [ -x "$BIN" ]; }
+  check $? "uninstall --purge without the confirmation changes nothing" "$out"
+
+  out=$("$BIN" uninstall --purge --yes 2>&1 </dev/null); rc=$?
+  { [ $rc = 0 ] && [ ! -e "$BIN" ] && [ ! -e "$ROOT/data" ] && [ ! -e "$ROOT/master.key" ] && [ ! -e "$CFG" ] \
+      && [ ! -e "$ROOT/client.yaml" ] && [ ! -e "$HOME/.envpin" ] && [ -d "$ROOT/bin" ] \
+      && ! curl -fsS -m 3 "http://127.0.0.1:$PORT/api/v1/version" >/dev/null 2>&1; }
+  check $? "uninstall --purge removes the server, the program, the data and the config" "$out"
+fi
+
 echo
 if [ "$fails" = 0 ]; then echo "server-install: all checks passed"; else echo "server-install: $fails check(s) FAILED"; exit 1; fi
