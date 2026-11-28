@@ -19,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The command for secrets is now `ep secret` (`ep secret set`, `ep secret get`, ...), since each
   call handles one secret. `ep secrets` still works as an alias. The documentation uses
   `ep secret`.
+- The installers' first-run steps and the README quick start now point to `ep import .env` for
+  bringing in an existing `.env` file.
 
 ## [1.1.0] - 2026-11-28
 

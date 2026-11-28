@@ -221,6 +221,9 @@ Step 3. Store your first secret
     ep secret set DB_PASSWORD my-value --tag backend
     ep show
 
+  Already have a .env file (lines like API_KEY=value)? Import it all at once:
+    ep import .env --tag backend
+
 Step 4. Turn on "ep load" for PowerShell  (once)
 
     notepad `$PROFILE
