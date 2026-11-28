@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/unix"
+	"golang.org/x/term"
 )
 
 const envCaseInsensitive = false
@@ -88,18 +89,31 @@ func shouldForwardSIGINT(fgPgrp int, haveTTY bool, ownPgrp int) bool {
 // attached to: the controlling terminal (/dev/tty), else a terminal on stdin/stdout/stderr.
 // ok is false when there is none.
 func terminalForegroundPgrp() (pgrp int, ok bool) {
-	if f, err := os.OpenFile("/dev/tty", os.O_RDONLY, 0); err == nil {
+	// The ioctl alone is not proof of a terminal: on macOS it reports success on /dev/null
+	// (with group 0), so the descriptor must also be a terminal and the group a real one.
+	if f, err := os.OpenFile("/dev/tty", os.O_RDONLY|syscall.O_NOCTTY, 0); err == nil {
 		defer f.Close()
-		if pg, err := unix.IoctlGetInt(int(f.Fd()), unix.TIOCGPGRP); err == nil {
+		if pg, ok := foregroundPgrpOf(int(f.Fd())); ok {
 			return pg, true
 		}
 	}
 	for _, fd := range []int{0, 1, 2} {
-		if pg, err := unix.IoctlGetInt(fd, unix.TIOCGPGRP); err == nil {
+		if pg, ok := foregroundPgrpOf(fd); ok {
 			return pg, true
 		}
 	}
 	return 0, false
+}
+
+func foregroundPgrpOf(fd int) (pgrp int, ok bool) {
+	if !term.IsTerminal(fd) {
+		return 0, false
+	}
+	pg, err := unix.IoctlGetInt(fd, unix.TIOCGPGRP)
+	if err != nil || pg <= 0 {
+		return 0, false
+	}
+	return pg, true
 }
 
 // exitCodeOf is the child's exit status, or 128+signal when a signal killed it.

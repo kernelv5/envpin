@@ -114,6 +114,7 @@ func TestQAWriteFileReplacesLooseFile(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "loose")
 	os.WriteFile(p, []byte("old"), 0o666)
+	openToOthers(t, p)
 	if ok, _ := IsPrivate(p); ok {
 		t.Fatal("setup: file should not be private")
 	}

@@ -39,6 +39,7 @@ func TestIsPrivateDetectsOpenFile(t *testing.T) {
 	if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	openToOthers(t, p)
 	ok, err := IsPrivate(p)
 	if err != nil {
 		t.Fatal(err)

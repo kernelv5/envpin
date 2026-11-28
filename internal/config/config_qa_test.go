@@ -270,7 +270,8 @@ func TestQATildeExpansionEveryPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, got := range map[string]string{"data": cfg.Storage.DataDir, "key": cfg.Unlock.KeyFile, "cert": cfg.TLS.CertFile, "tlskey": cfg.TLS.KeyFile} {
-		if !strings.HasPrefix(got, home) || strings.Contains(got, "~") {
+		// "~/" or "~\\", not any "~": Windows short paths (RUNNER~1) contain one.
+		if !strings.HasPrefix(got, home) || strings.HasPrefix(got, "~") || strings.Contains(got, "~/") || strings.Contains(got, `~\`) {
 			t.Errorf("%s not expanded: %q", name, got)
 		}
 	}
