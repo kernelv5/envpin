@@ -177,6 +177,22 @@ func TestUninstall(t *testing.T) {
 			t.Errorf("custom folder handled wrongly:\n%s", out)
 		}
 	})
+	t.Run("a client config moved elsewhere loses only that file", func(t *testing.T) {
+		f := newUninstallFixture(t)
+		// A folder named envpin that is not envpin's own, such as a checkout of the source.
+		repo := filepath.Join(f.home, "code", "envpin")
+		client, source := filepath.Join(repo, "client.yaml"), filepath.Join(repo, "main.go")
+		writeFixtureFile(t, client)
+		writeFixtureFile(t, source)
+		t.Setenv("ENVPIN_CLIENT_CONFIG", client)
+		out, err := f.run("", true, true, false)
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if exists(client) || !exists(source) {
+			t.Errorf("client gone=%v source kept=%v\n%s", !exists(client), exists(source), out)
+		}
+	})
 	t.Run("names the profile that holds the shell hook", func(t *testing.T) {
 		f := newUninstallFixture(t)
 		rc := filepath.Join(f.home, ".bashrc")

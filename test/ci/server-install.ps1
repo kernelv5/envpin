@@ -96,7 +96,8 @@ try {
         Check ($rc -ne 0 -and (Test-Path "$root\data\envpin.db") -and (Test-Path $exe)) 'uninstall --purge without the confirmation changes nothing' $o
 
         $o = Ep uninstall --purge --yes; $unRc = $rc
-        foreach ($i in 1..40) { if (-not (Test-Path $exe)) { break }; Start-Sleep -Milliseconds 500 }
+        # The program and its folder are removed by a helper a few seconds after ep has ended.
+        foreach ($i in 1..40) { if (-not (Test-Path "$rootin")) { break }; Start-Sleep -Milliseconds 500 }
         $left = (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).envpin
         $gone = -not (Test-Path $exe) -and -not (Test-Path "$root\bin") -and -not (Test-Path "$root\data") -and -not (Test-Path "$root\master.key") -and -not (Test-Path $cfg) -and -not (Test-Path "$root\client.yaml") -and -not (Test-Path "$env:APPDATA\envpin") -and -not (Test-Path "$env:USERPROFILE\.envpin")
         Check ($unRc -eq 0 -and -not $left -and $gone) 'uninstall --purge removes the server, the program, the data and the config' $o

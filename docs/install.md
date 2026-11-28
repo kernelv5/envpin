@@ -643,8 +643,10 @@ ep uninstall --purge       # also delete every secret, the master key, the confi
 - `ep uninstall --purge` also deletes the data. That is every secret and the master key, and it
   cannot be undone. Make a backup first with `ep backup` if you may need the secrets again. The
   command lists what it deletes and asks you to type the word `purge`.
-- Folders named `envpin` or `.envpin` are deleted whole. If you moved the data directory or a
-  file somewhere else in the server config, only envpin's own files in that place are deleted.
+- The default folders are deleted whole: `~/.envpin` (plus `%APPDATA%\envpin` on Windows and
+  `~/Library/Logs/envpin` on macOS). If you moved the data directory, a file or the client config
+  somewhere else, only envpin's own files in that place are deleted, never the folder.
+- `--yes` skips the confirmation, also for `--purge`. Use it only in scripts.
 - On a machine that is only a client, there is no server and no secret data: the command removes
   the program, and with `--purge` the saved login.
 - For a machine-wide service, run it with `sudo` (Linux) or from an elevated PowerShell (Windows).

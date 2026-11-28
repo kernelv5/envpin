@@ -179,9 +179,12 @@ func buildUninstallPlan(env uninstallEnv, purge bool) (*uninstallPlan, error) {
 			addDir(filepath.Join(home, "Library", "Logs", "envpin"))
 		}
 	}
+	// The client config: its folder goes only when it is the default <home>/.envpin. A path
+	// set with ENVPIN_CLIENT_CONFIG may sit in a folder that holds other things (even one
+	// that happens to be named envpin), so there only the file is removed.
 	client := config.ClientPath()
-	if d := filepath.Dir(client); envpinDir(d) {
-		addDir(d)
+	if home, err := os.UserHomeDir(); err == nil && client == filepath.Join(home, ".envpin", "config.yaml") {
+		addDir(filepath.Dir(client))
 	}
 	addFile(client)
 
