@@ -79,6 +79,22 @@ Windows (PowerShell, not as administrator):
 irm https://raw.githubusercontent.com/kernelv5/envpin/main/scripts/install.ps1 | iex
 ```
 
+The installer picks the latest release. To install a specific version, set `ENVPIN_VERSION`
+first (`1.2.0` and `v1.2.0` both work):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kernelv5/envpin/main/scripts/install.sh | ENVPIN_VERSION=1.2.0 sh
+```
+
+```powershell
+$env:ENVPIN_VERSION = '1.2.0'
+irm https://raw.githubusercontent.com/kernelv5/envpin/main/scripts/install.ps1 | iex
+```
+
+Run the installer again to upgrade or downgrade: it replaces the `ep` binary and leaves your
+data and configuration alone. `ep show version` prints the version you have. More options are in
+the [install guide](docs/install.md).
+
 ### First run
 
 Run these commands. Each block is one terminal session.
