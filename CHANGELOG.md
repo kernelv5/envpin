@@ -3,9 +3,9 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0] - 2026-11-28
 
-First version, not yet released. Server, CLI, web UI and MCP endpoint ship in one binary and share one version.
+First release. Server, CLI, web UI and MCP endpoint ship in one binary and share one version.
 
 ### Added
 
@@ -55,7 +55,5 @@ See [docs/security.md](docs/security.md#known-limitations). In short: redaction 
 
 ### Not verified before release
 
-- Running on macOS (the code is cross-compiled and vetted for darwin, not executed).
+- Using envpin on macOS by hand (the automated tests pass on the macOS CI runner).
 - Installing and starting a real Windows service (needs an elevated shell).
-- Downloads, badges and release signing against a published GitHub repository.
-- The GitHub Actions workflows themselves: they have not run yet.

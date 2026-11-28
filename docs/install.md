@@ -1,8 +1,5 @@
 # Install envpin
 
-> **Pre-release:** no release has been published yet, so the download links and install
-> one-liners in this guide do not work. Until the first release, build from source (`go build ./cmd/ep`).
-
 This guide covers installing envpin, the first run, the shell hook, running the server as a
 service, changing the master key, the server configuration, and uninstalling.
 

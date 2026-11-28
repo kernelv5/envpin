@@ -25,11 +25,6 @@ envpin is an open-source, self-hosted secrets service. One encrypted store loads
 into your terminal, gives AI agents safe access, and keeps your personal notes. It ships as one
 Go binary with a server, a command line, a web UI and an MCP endpoint. The command is `ep`.
 
-> [!NOTE]
-> **Status: pre-release.** No release has been published yet, so the one-line installers and
-> the download links do not work. Until the first release, [build from source](#build-from-source).
-> It is tested on Linux and Windows. macOS builds, but has not been run yet.
-
 ## Why envpin?
 
 - 📋 **Environment exports.** You paste `export` lines from a notepad into every new session.
@@ -53,21 +48,9 @@ Go binary with a server, a command line, a web UI and an MCP endpoint. The comma
 
 ## Quick start
 
-### Build from source
+### Install
 
-This is the way to get `ep` until the first release. You need [Go](https://go.dev/dl/) 1.27 or newer.
-
-```sh
-git clone https://github.com/kernelv5/envpin.git
-cd envpin
-go build -o ep ./cmd/ep        # on Windows: go build -o ep.exe ./cmd/ep
-```
-
-Move `ep` (or `ep.exe`) to a folder on your `PATH`, for example `~/.local/bin`.
-
-### Install a release
-
-Once a release is published, install envpin with one command. Linux or macOS:
+Install envpin with one command. Linux or macOS:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kernelv5/envpin/main/scripts/install.sh | sh
@@ -94,6 +77,18 @@ irm https://raw.githubusercontent.com/kernelv5/envpin/main/scripts/install.ps1 |
 Run the installer again to upgrade or downgrade: it replaces the `ep` binary and leaves your
 data and configuration alone. `ep show version` prints the version you have. More options are in
 the [install guide](docs/install.md).
+
+### Build from source
+
+To build `ep` yourself you need [Go](https://go.dev/dl/) 1.27 or newer.
+
+```sh
+git clone https://github.com/kernelv5/envpin.git
+cd envpin
+go build -o ep ./cmd/ep        # on Windows: go build -o ep.exe ./cmd/ep
+```
+
+Move `ep` (or `ep.exe`) to a folder on your `PATH`, for example `~/.local/bin`.
 
 ### First run
 
