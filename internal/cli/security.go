@@ -13,7 +13,7 @@ func newSecurityCmd() *cobra.Command {
 	sec := &cobra.Command{
 		Use:   "security [status|on|off]",
 		Short: "Show, or turn off and on, masking of values in this terminal session",
-		Long: `By default "show" and "secrets get" mask sensitive values (first 4 characters, then ********).
+		Long: `By default "show" and "secret get" mask sensitive values (first 4 characters, then ********).
 
   ep security off   shows values in clear text in THIS terminal session only. It prints a
                          warning and asks for confirmation (--yes skips it).
@@ -101,7 +101,7 @@ func runSecurityOff(cmd *cobra.Command, yes bool) error {
 		fmt.Fprintln(w, "Security is already off in this terminal session.")
 		return nil
 	}
-	fmt.Fprintln(w, "WARNING: values will be shown in clear text in this terminal session (`ep show`, `ep secrets get`)")
+	fmt.Fprintln(w, "WARNING: values will be shown in clear text in this terminal session (`ep show`, `ep secret get`)")
 	fmt.Fprintln(w, "until you run `ep security on` or close the terminal. Anyone who can see your screen or scrollback can read them.")
 	if !yes {
 		ok, err := confirmPrompt(cmd, "Turn masking off for this session?")

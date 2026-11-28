@@ -228,7 +228,7 @@ func TestLoad(t *testing.T) {
 		{
 			name: "zero matches no tags", hook: "bash", shell: shellquote.Bash,
 			args:       []string{"load"},
-			wantStderr: "Loaded 0 secrets from workspace \"dev\".\nHint: this workspace has no secrets yet; add one with `ep secrets set KEY`.\n",
+			wantStderr: "Loaded 0 secrets from workspace \"dev\".\nHint: this workspace has no secrets yet; add one with `ep secret set KEY`.\n",
 		},
 		{
 			name: "workspace flag", hook: "bash", shell: shellquote.Bash,

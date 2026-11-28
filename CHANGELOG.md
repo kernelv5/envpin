@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The setup instructions (installers, `ep server install`, README, install guide) now say
   `ep configure` only, in place of `ep configure --yes` followed by `ep login`.
 - The "cannot reach a server" error of `ep configure` points to `ep server status`.
+- The command for secrets is now `ep secret` (`ep secret set`, `ep secret get`, ...), since each
+  call handles one secret. `ep secrets` still works as an alias. The documentation uses
+  `ep secret`.
 
 ## [1.1.0] - 2026-11-28
 

@@ -113,7 +113,7 @@ func runLoad(cmd *cobra.Command, tags []string) error {
 		if len(tags) > 0 {
 			fmt.Fprintln(w, "Hint: tags are AND (a secret must carry every --tag); check them with `ep show --type secret`.")
 		} else {
-			fmt.Fprintln(w, "Hint: this workspace has no secrets yet; add one with `ep secrets set KEY`.")
+			fmt.Fprintln(w, "Hint: this workspace has no secrets yet; add one with `ep secret set KEY`.")
 		}
 	}
 	_, err = fmt.Fprint(cmd.OutOrStdout(), script)

@@ -104,7 +104,7 @@ Tags and description are kept unless --tag / --desc are given.`,
 				return itemErr(err)
 			}
 			if cur.Type != "note" {
-				return fmt.Errorf("%q is a %s, not a note: use `ep secrets set` to change it", title, cur.Type)
+				return fmt.Errorf("%q is a %s, not a note: use `ep secret set` to change it", title, cur.Type)
 			}
 			orig := normalizeNoteBody(cur.Value)
 			body, err := editNoteBody(cmd, orig)

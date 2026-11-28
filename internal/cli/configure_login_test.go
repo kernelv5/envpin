@@ -97,3 +97,13 @@ func TestConfigureLogsIn(t *testing.T) {
 		}
 	})
 }
+
+// `ep secret` is the command; `ep secrets` stays as an alias.
+func TestSecretCommandNames(t *testing.T) {
+	for _, name := range []string{"secret", "secrets"} {
+		out, _ := t09MustRun(t, "", name, "set", "--help")
+		if !strings.Contains(out, "ep secret set <KEY>") {
+			t.Errorf("ep %s set --help: %s", name, out)
+		}
+	}
+}

@@ -221,7 +221,7 @@ Step 2. Connect and log in
 
 Step 3. Store your first secret
 
-    ep secrets set DB_PASSWORD my-value --tag backend
+    ep secret set DB_PASSWORD my-value --tag backend
     ep show
 
 Step 4. Turn on "ep load" for your shell  (once)

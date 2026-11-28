@@ -186,14 +186,14 @@ The CLI follows Terraform's style (`ep workspace select dev`) and works the same
 
 | Command | What it does |
 | --- | --- |
-| `ep secrets set <KEY> [value] [--tag t]... [--desc d] [--expires 2027-01-31] [--plain]` | Creates or updates a secret. With no value, prompts with hidden input. `--plain` = not sensitive |
-| `ep secrets get <KEY>` | Prints one value (respects masking) |
-| `ep secrets delete <KEY>` | Deletes after confirmation |
-| `ep secrets history <KEY>` / `rollback <KEY> --version n` | Lists versions / restores one |
+| `ep secret set <KEY> [value] [--tag t]... [--desc d] [--expires 2027-01-31] [--plain]` | Creates or updates a secret. With no value, prompts with hidden input. `--plain` = not sensitive |
+| `ep secret get <KEY>` | Prints one value (respects masking) |
+| `ep secret delete <KEY>` | Deletes after confirmation |
+| `ep secret history <KEY>` / `rollback <KEY> --version n` | Lists versions / restores one |
 | `ep notes add <title>` / `notes edit <title>` | Opens `$EDITOR` (Notepad on Windows); saves the text as a note |
 | `ep show [--type secret\|note] [--tag t]... [--search s]` | Table of matching items: key, value (masked), type, tags, expiry |
-| `ep secrets load [--tag t]...` | Loads matching secrets into the current shell. Alias: `ep load` |
-| `ep secrets unload` | Removes the variables the last `load` set |
+| `ep secret load [--tag t]...` | Loads matching secrets into the current shell. Alias: `ep load` |
+| `ep secret unload` | Removes the variables the last `load` set |
 | `ep run [--tag t]... -- <command>` | Runs a command with matching secrets injected into its environment only |
 | `ep copy <KEY>` | Copies a value to the clipboard; clears it after 20 s |
 | `ep generate [--length 32] [--symbols] [--save KEY]` | Random password; optionally saves it as a secret |

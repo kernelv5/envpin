@@ -47,7 +47,7 @@ envpin does **not** protect against the following. Plan for them separately:
   everything. Keep the key file on a different disk or a different machine from the data file, or
   use password mode.
 - **A compromised client machine.** After `ep load`, the values are in your shell environment.
-  Any program running as your user can read them. After `ep copy` or `ep secrets get`,
+  Any program running as your user can read them. After `ep copy` or `ep secret get`,
   the value is on your screen or clipboard.
 - **A user with the admin token.** Admins can read everything. That is by design.
 - **A hostile agent that can run commands.** If you allow `run_with_secrets` or `ep run`, the
@@ -161,7 +161,7 @@ Every response also carries `X-Content-Type-Options: nosniff` and `Referrer-Poli
 
 ## Shell hook and the CLI
 
-- **Masking is a display rule, not access control.** `show` and `secrets get` mask sensitive values
+- **Masking is a display rule, not access control.** `show` and `secret get` mask sensitive values
   on screen. Anyone with read access can still get the clear value through the API, and
   `ep export` writes the clear values to a file. Keep exports safe, and delete them when you
   no longer need them.
@@ -180,7 +180,7 @@ Every response also carries `X-Content-Type-Options: nosniff` and `Referrer-Poli
   seconds, but only if it still holds that value.
 - **`ep notes`** uses a temporary file that only you can read. The file is wiped and deleted when
   the editor closes.
-- **Hidden input.** When `ep secrets set` prompts for a value, your input is hidden. A value
+- **Hidden input.** When `ep secret set` prompts for a value, your input is hidden. A value
   typed on the command line ends up in your shell history and in the process list. Prefer the
   prompt.
 - **Service logs never contain secrets.** The first-run admin token and password are always
@@ -254,11 +254,11 @@ These limits are known. Some are in the design, and some are open work.
 | **Replay of an older version (L2).** Someone who can write to the data file can put back an older, validly encrypted version of one item. They can also restore an older copy of the whole file. Moving records and editing metadata are detected. | Protect the data file with its file permissions and your backups. Do not share write access to the data directory. |
 | **Redaction can be slow on hostile output (L1).** Output that repeats long secret prefixes can take seconds to scan. Normal output is fast: about 0.18 s for 10 MB with 200 secrets. | A hostile command can slow `ep run`. Run only commands you trust. |
 | **Some install paths not yet tested end to end (L4).** `ep server install` has been run for real on Windows in its default form (start at sign-in). The Windows service (`--system`), the Linux systemd units and the macOS launchd agent have unit tests of the generated files and a dry run, not a real install and start by the maintainers. | Test `ep server install` on a machine you can rebuild. Check with `ep server status` that the server runs, and that you can read the logs. |
-| **PowerShell `$?` after a failed command (L5).** Once the hook is loaded, `ep` is a function. So `$?` is `True` after any failed envpin command, hooked or not (for example `secrets get` or `run`), in Windows PowerShell 5.1 and PowerShell 7. `$LASTEXITCODE` always holds the real exit code. | In PowerShell scripts, test `$LASTEXITCODE`, not `$?`: `ep secrets get NOPE; if ($LASTEXITCODE -ne 0) { ... }`. See [Load and unload](cli.md#envpin-load). |
+| **PowerShell `$?` after a failed command (L5).** Once the hook is loaded, `ep` is a function. So `$?` is `True` after any failed envpin command, hooked or not (for example `secret get` or `run`), in Windows PowerShell 5.1 and PowerShell 7. `$LASTEXITCODE` always holds the real exit code. | In PowerShell scripts, test `$LASTEXITCODE`, not `$?`: `ep secret get NOPE; if ($LASTEXITCODE -ne 0) { ... }`. See [Load and unload](cli.md#envpin-load). |
 | **Killing `ep run` with SIGKILL (L7).** If `ep run` itself is killed with SIGKILL, Linux kills the direct child, but grandchildren keep running. On macOS and Windows the child keeps running. | Stop commands with a normal signal (Ctrl+C or SIGTERM) so `ep run` can stop the child. See [Run a command with secrets](cli.md#run-a-command-with-secrets). |
 | **Long audit fields are clipped (L8).** Audit fields are clipped to 128 characters. An exact `key=` filter on a longer key finds nothing. | Filter by user, action or time instead, and look for the key in the results. See [Audit log](api.md#audit-log). |
 | **`install.sh` with `wget` (L6).** Without `curl`, the script falls back to `wget`, which can follow an HTTPS to HTTP redirect. The SHA-256 check still runs. | Install `curl`, or use the manual install with signature check. See [Install](install.md). |
-| **PowerShell 5.1 and non-ASCII piped text (L9).** With the default `$OutputEncoding`, PowerShell 5.1 turns non-ASCII characters in piped text into `?` before envpin reads them. envpin cannot detect this. | Set `$OutputEncoding` to UTF-8, use the hidden prompt, or use PowerShell 7. See [`secrets set`](cli.md#envpin-secrets-set-key-value). |
+| **PowerShell 5.1 and non-ASCII piped text (L9).** With the default `$OutputEncoding`, PowerShell 5.1 turns non-ASCII characters in piped text into `?` before envpin reads them. envpin cannot detect this. | Set `$OutputEncoding` to UTF-8, use the hidden prompt, or use PowerShell 7. See [`secret set`](cli.md#envpin-secrets-set-key-value). |
 | **bash pipelines and `$(...)` (L10).** In bash, `load`, `unload` and `security` used in a pipeline or in `$(...)` run in a subshell and do not change your terminal. The hook prints a warning. | Use `--yes` or a here-string instead of a pipe. See [`security`](cli.md#envpin-security). zsh runs the last pipeline element in the current shell. |
 | **Redaction does not cover short values.** Values under 4 bytes are not redacted (D12). | Do not use very short secrets (such as a 3-character PIN) with agents or `run`. |
 | **Password mode needs the password at start.** A service cannot ask for it. | Set `ENVPIN_MASTER_PASSWORD` in the service, or use keyfile mode. |

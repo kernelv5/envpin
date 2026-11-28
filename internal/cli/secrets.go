@@ -225,8 +225,9 @@ func putMerged(s *session, key string, u itemUpdate, ex *wire.Item) (*wire.Item,
 
 func newSecretsCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "secrets",
-		Short: "Create, read, delete and roll back secrets",
+		Use:     "secret",
+		Aliases: []string{"secrets"},
+		Short:   "Create, read, delete and roll back secrets",
 		Long: `Manage the secrets of the selected workspace (use --workspace for one call).
 Sensitive values are masked on screen unless ENVPIN_SECURITY=off is set for this shell session.`,
 	}
@@ -257,9 +258,9 @@ the expiry, --plain=false makes a plain item sensitive again.
 --expires takes a date (2027-01-31: the secret is valid through that whole day, UTC, and is
 stored as the start of the next day) or a full RFC 3339 time (2027-01-31T18:00:00Z).
 --plain marks the value as not sensitive (shown in clear text, e.g. LOG_LEVEL).`,
-		Example: `  ep secrets set DB_PASSWORD                      # prompts, input hidden
-  ep secrets set LOG_LEVEL debug --plain --tag backend
-  ep secrets set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key"`,
+		Example: `  ep secret set DB_PASSWORD                      # prompts, input hidden
+  ep secret set LOG_LEVEL debug --plain --tag backend
+  ep secret set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key"`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := args[0]
@@ -345,8 +346,8 @@ func newSecretsGetCmd() *cobra.Command {
 fully masked when shorter than 12 characters); non-sensitive values show in clear text.
 With ENVPIN_SECURITY=off (see ` + "`ep security off`" + `) the clear value is printed.
 Run-only tokens never get values: use ` + "`ep run`" + `.`,
-		Example: `  ep secrets get DB_PASSWORD
-  ep secrets get LOG_LEVEL`,
+		Example: `  ep secret get DB_PASSWORD
+  ep secret get LOG_LEVEL`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := args[0]
@@ -371,7 +372,7 @@ Run-only tokens never get values: use ` + "`ep run`" + `.`,
 				return printJSON(cmd, itemForOutput(*it, off))
 			}
 			val := itemDisplayValue(*it, off)
-			// Exact bytes only for a clear value going to a pipe or file ($(ep secrets get K)).
+			// Exact bytes only for a clear value going to a pipe or file ($(ep secret get K)).
 			// On a terminal, and for any masked value, control characters are made visible so a
 			// stored value cannot drive the terminal.
 			if (it.Sensitive && !off) || stdoutIsTTY(cmd) {
@@ -388,8 +389,8 @@ func newSecretsDeleteCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <KEY>",
 		Short: "Delete a secret (asks first)",
-		Example: `  ep secrets delete OLD_KEY
-  ep secrets delete OLD_KEY --yes`,
+		Example: `  ep secret delete OLD_KEY
+  ep secret delete OLD_KEY --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := args[0]
@@ -424,7 +425,7 @@ func newSecretsHistoryCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "history <KEY>",
 		Short: "List the last versions of a secret (values masked unless security is off)",
-		Long: `Lists the kept versions (the last 10), newest first. Use ` + "`ep secrets rollback <KEY> --version n`" + `
+		Long: `Lists the kept versions (the last 10), newest first. Use ` + "`ep secret rollback <KEY> --version n`" + `
 to restore one.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -466,13 +467,13 @@ func newSecretsRollbackCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "rollback <KEY> --version n",
 		Short: "Restore an earlier version (creates a new version)",
-		Example: `  ep secrets history DB_PASSWORD
-  ep secrets rollback DB_PASSWORD --version 2`,
+		Example: `  ep secret history DB_PASSWORD
+  ep secret rollback DB_PASSWORD --version 2`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := args[0]
 			if version < 1 {
-				return errors.New("--version must be 1 or higher (see `ep secrets history`)")
+				return errors.New("--version must be 1 or higher (see `ep secret history`)")
 			}
 			s, err := openSession(cmd)
 			if err != nil {

@@ -36,8 +36,8 @@ ep user add ai-agent
 ep user grant ai-agent ai-agent --read
 
 # put the secrets the agent needs into its workspace (prompts for each value)
-ep -w ai-agent secrets set DB_PASSWORD --tag backend
-ep -w ai-agent secrets set STRIPE_KEY --tag stripe
+ep -w ai-agent secret set DB_PASSWORD --tag backend
+ep -w ai-agent secret set STRIPE_KEY --tag stripe
 
 # a run-only token that lives 24 hours
 ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop"

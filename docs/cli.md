@@ -181,7 +181,7 @@ ep workspace delete old --force
 
 ## Secrets and notes
 
-### `ep secrets set <KEY> [value]`
+### `ep secret set <KEY> [value]`
 
 Creates a secret, or updates it as a new version if it exists.
 
@@ -206,23 +206,23 @@ Creates a secret, or updates it as a new version if it exists.
 Key names must be valid environment variable names (`[A-Za-z_][A-Za-z0-9_]*`) of up to 256 characters.
 
 ```sh
-ep secrets set DB_PASSWORD                       # prompts, input hidden
-ep secrets set LOG_LEVEL debug --plain --tag backend
-ep secrets set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key"
+ep secret set DB_PASSWORD                       # prompts, input hidden
+ep secret set LOG_LEVEL debug --plain --tag backend
+ep secret set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key"
 ```
 
-### `ep secrets get <KEY>`
+### `ep secret get <KEY>`
 
 Prints one value. Sensitive values are masked unless masking is off for this terminal session (see
 [Masking and security](#masking-and-security)). Run-only tokens never get values. Use
 `ep run` with them.
 
 ```sh
-ep secrets get DB_PASSWORD
-ep secrets get LOG_LEVEL
+ep secret get DB_PASSWORD
+ep secret get LOG_LEVEL
 ```
 
-### `ep secrets delete <KEY>`
+### `ep secret delete <KEY>`
 
 Deletes a secret after you confirm.
 
@@ -231,19 +231,19 @@ Deletes a secret after you confirm.
 | `-y`, `--yes` | Do not ask for confirmation |
 
 ```sh
-ep secrets delete OLD_KEY
-ep secrets delete OLD_KEY --yes
+ep secret delete OLD_KEY
+ep secret delete OLD_KEY --yes
 ```
 
-### `ep secrets history <KEY>`
+### `ep secret history <KEY>`
 
 Lists the kept versions (the last 10), newest first. Values are masked unless masking is off.
 
 ```sh
-ep secrets history DB_PASSWORD
+ep secret history DB_PASSWORD
 ```
 
-### `ep secrets rollback <KEY> --version <n>`
+### `ep secret rollback <KEY> --version <n>`
 
 Restores an earlier version. This creates a new version. The `--version` flag is required.
 
@@ -252,7 +252,7 @@ Restores an earlier version. This creates a new version. The `--version` flag is
 | `--version <n>` | Version to restore (required) |
 
 ```sh
-ep secrets rollback DB_PASSWORD --version 2
+ep secret rollback DB_PASSWORD --version 2
 ```
 
 ### `ep notes add <title>`
@@ -364,7 +364,7 @@ See [Shell hook](install.md#shell-hook) for the one line to add to your profile.
 ### `ep load`
 
 Loads the secrets of the selected workspace into this shell session as environment variables.
-Alias of `ep secrets load`.
+Alias of `ep secret load`.
 
 - With `--tag`, only secrets with **all** the given tags are loaded.
 - Notes are never loaded. Expired secrets are skipped with a warning.
@@ -385,12 +385,12 @@ Alias of `ep secrets load`.
 - Load only secrets from workspaces you trust. Variables that other programs read, such as
   `GIT_SSH_COMMAND`, are loaded as-is.
 - In PowerShell, once the hook is loaded `ep` is a function, so `$?` is `True` after any failed
-  envpin command, hooked or not (for example `secrets get` or `run`). This is true in Windows
+  envpin command, hooked or not (for example `secret get` or `run`). This is true in Windows
   PowerShell 5.1 and PowerShell 7. `$LASTEXITCODE` always holds the real exit code, so scripts must
   test it:
 
   ```powershell
-  ep secrets get NOPE; if ($LASTEXITCODE -ne 0) { Write-Error "envpin failed" }
+  ep secret get NOPE; if ($LASTEXITCODE -ne 0) { Write-Error "envpin failed" }
   ```
 
 | Flag | Meaning |
@@ -406,7 +406,7 @@ ep -w dev load --verbose
 ### `ep unload`
 
 Removes every variable that `load` set in this shell since the last `unload`. Alias of
-`ep secrets unload`. It takes no flags.
+`ep secret unload`. It takes no flags.
 
 ```sh
 ep unload
@@ -656,7 +656,7 @@ ep token revoke tok_...
 
 ### How values are shown
 
-By default, `show`, `secrets get` and `secrets history` mask sensitive values:
+By default, `show`, `secret get` and `secret history` mask sensitive values:
 
 - the first 4 characters, then `********`,
 - values shorter than 12 characters are fully masked: `********`,

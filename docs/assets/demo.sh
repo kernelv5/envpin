@@ -86,9 +86,9 @@ step 'ep configure --host 127.0.0.1 --port 7700 --yes' "ep configure --host 127.
 step 'grep -o "epk_[^ ]*" ~/.envpin/data/admin-token.txt | ep login'
 # The hidden prompt needs a real terminal: run it under `script`, and type the value (and its
 # confirmation) after a delay so it is not echoed. The value never appears on screen.
-step 'ep secrets set DB_PASSWORD --tag backend' \
-  "(sleep 1.0; printf '%s\n' \"\$DEMO_SECRET\"; sleep 0.7; printf '%s\n' \"\$DEMO_SECRET\") | script -qec 'ep secrets set DB_PASSWORD --tag backend' /dev/null"
-step 'ep secrets set LOG_LEVEL debug --plain --tag backend'
+step 'ep secret set DB_PASSWORD --tag backend' \
+  "(sleep 1.0; printf '%s\n' \"\$DEMO_SECRET\"; sleep 0.7; printf '%s\n' \"\$DEMO_SECRET\") | script -qec 'ep secret set DB_PASSWORD --tag backend' /dev/null"
+step 'ep secret set LOG_LEVEL debug --plain --tag backend'
 step 'ep show --tag backend'
 step 'eval "$(ep shell init bash)"'
 step 'ep load --tag backend'

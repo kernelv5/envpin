@@ -96,7 +96,7 @@ body:
       description: The commands you ran, in order. Use a test workspace if you can.
       placeholder: |
         1. ep workspace new test
-        2. ep -w test secrets set EXAMPLE s3cr3t-value
+        2. ep -w test secret set EXAMPLE s3cr3t-value
         3. ...
       render: shell
     validations:
