@@ -23,7 +23,7 @@ work in parallel. If the two disagree, SPEC.md wins and this file gets fixed.
 ## Binary and module
 
 - Module: `github.com/kernelv5/envpin`, Go 1.27.
-- One binary, `ep`. `ep server` runs the service; every other subcommand is the CLI.
+- One binary, `ep`. `ep server run` runs the service (and `ep server install` sets it up to start automatically); every other subcommand is the CLI.
 - Direct dependencies (do not add more without Lead approval):
   `github.com/spf13/cobra` (CLI + completion), `go.etcd.io/bbolt` (storage),
   `golang.org/x/crypto` (argon2), `golang.org/x/term` (hidden input),

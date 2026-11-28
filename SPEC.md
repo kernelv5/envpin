@@ -432,7 +432,7 @@ Every setting can also be set by flag (`--port 8800`) or env var (`ENVPIN_LISTEN
 
 **Packaging and repo**
 
-- Language: Go (latest stable). One binary, `ep`, with `ep server` to run the service; or two binaries (`ep`, `envpin-server`) built from one module — developer's choice, documented in the README.
+- Language: Go (latest stable). One binary, `ep`, with `ep server run` to run the service (`ep server install` sets it up to start automatically); or two binaries (`ep`, `envpin-server`) built from one module — developer's choice, documented in the README.
 - Builds for linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64 via GoReleaser and GitHub Actions.
 - Service install helpers: `ep server install` writes a systemd unit, a launchd plist or a Windows service.
 - Open-source license: to be chosen (MIT or Apache-2.0 suggested).
