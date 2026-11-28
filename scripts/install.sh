@@ -186,25 +186,43 @@ main() {
 
   cat <<'EOF'
 
-Next steps:
-  1. Start the server and keep it running. On first start it prints the admin
-     token once; the same token is saved in the data directory (owner-only file).
-       ep server
+Get started
+===========
+If "ep" is not found, open a new terminal first.
 
-  2. In a second terminal, point the client at the server and log in:
-       ep configure
-       ep login
+Step 1. Start the server  (terminal 1: leave it open)
 
-  3. Check the connection:
-       ep ping
+    ep server
 
-  4. Add the shell hook to your profile, once.
-     bash (~/.bashrc):
-       eval "$(ep shell init bash)"
-     zsh (~/.zshrc):
-       eval "$(ep shell init zsh)"
+  The first start prints your admin token (epk_...) and the web UI password.
+  Copy the token. Both are also saved in:
+    ~/.envpin/data/admin-token.txt
 
-  Then load secrets into the current shell with: ep load --tag <tag>
+Step 2. Connect and log in  (terminal 2)
+
+    ep configure --yes
+    ep login          # paste the admin token when asked
+    ep ping           # prints "status: ok" when everything works
+
+Step 3. Store your first secret
+
+    ep secrets set DB_PASSWORD my-value --tag backend
+    ep show
+
+Step 4. Turn on "ep load" for your shell  (once)
+
+  Add one line to your profile, then open a new terminal.
+    bash (~/.bashrc):   eval "$(ep shell init bash)"
+    zsh  (~/.zshrc):    eval "$(ep shell init zsh)"
+
+  After that, this puts the secret into your current shell:
+    ep load --tag backend
+
+Good to know
+  - Web UI:  http://127.0.0.1:7700  (user "admin" and the web password from step 1)
+  - Do not want to keep terminal 1 open? Run the server as a service:
+      ep server install --dry-run
+  - Guide:   https://github.com/kernelv5/envpin/blob/main/docs/install.md
 EOF
 }
 
