@@ -58,7 +58,7 @@ func newShellInitCmd() *cobra.Command {
 		Long: `Prints a shell function named "ep" that you add to your shell profile once.
 
 A program cannot change the environment of the terminal that started it. The function
-calls the real envpin for "load", "unload", "security" and "secrets load|unload", and
+calls the real envpin for "load", "unload", "security" and "secret load|unload", and
 runs the shell code it prints in your current session (the same way conda and direnv
 work). Every other command passes straight through to the program. Values are never
 written to disk by the hook.

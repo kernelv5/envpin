@@ -1,7 +1,7 @@
 # ep shell hook (bash) - defines the `ep` function.
 # Add to ~/.bashrc:   eval "$(ep shell init bash)"
 #
-# `ep load`, `unload`, `security` and `secrets load|unload` run the real binary with
+# `ep load`, `unload`, `security` and `secret load|unload` run the real binary with
 # ENVPIN_HOOK set for that one child process. The binary prints shell code on stdout; it is
 # captured in memory (never a temp file) and evaluated only when the binary exits 0.
 # Every other command goes straight to the binary.
@@ -30,7 +30,7 @@ __envpin_hooked() {
   done
   case "$__et_cmd" in
     load|unload|security) return 0 ;;
-    secrets)
+    secret|secrets)
       case "$__et_sub" in
         load|unload) return 0 ;;
       esac

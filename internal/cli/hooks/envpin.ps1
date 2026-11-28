@@ -1,7 +1,7 @@
 # ep shell hook (PowerShell) - defines the `ep` function.
 # Add to $PROFILE:   Invoke-Expression (& ep shell init powershell | Out-String)
 #
-# `ep load`, `unload`, `security` and `secrets load|unload` run the real program with
+# `ep load`, `unload`, `security` and `secret load|unload` run the real program with
 # $env:ENVPIN_HOOK set for that one call. The program prints PowerShell code on stdout; it is
 # captured in memory (never a temp file) and evaluated only when the program exits 0.
 # Every other command goes straight to the program.
@@ -42,7 +42,7 @@ function ep {
 
     $hooked = $false
     if ($cmd -ceq 'load' -or $cmd -ceq 'unload' -or $cmd -ceq 'security') { $hooked = $true }
-    elseif ($cmd -ceq 'secrets' -and ($sub -ceq 'load' -or $sub -ceq 'unload')) { $hooked = $true }
+    elseif (($cmd -ceq 'secret' -or $cmd -ceq 'secrets') -and ($sub -ceq 'load' -or $sub -ceq 'unload')) { $hooked = $true }
 
     if (-not $hooked) {
         if ($MyInvocation.ExpectingInput) { $input | & $exe.Source @args } else { & $exe.Source @args }

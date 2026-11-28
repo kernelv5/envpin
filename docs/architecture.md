@@ -270,7 +270,7 @@ caller cannot see → 404 (do not reveal existence). Every value-returning route
 ### Shell hook protocol
 
 `ep shell init <shell>` prints a function named `ep`. For `load`, `unload`,
-`security` (and `secrets load|unload`) it runs the real binary with `ENVPIN_HOOK=<shell>`
+`security` (and `secret load|unload`) it runs the real binary with `ENVPIN_HOOK=<shell>`
 and evaluates stdout. In hook mode the binary writes only shell code to stdout and all
 human messages to stderr. Without `ENVPIN_HOOK`, those commands print how to install the
 hook and suggest `ep run`. Variables set by `load` are tracked in `ENVPIN_LOADED`

@@ -28,7 +28,7 @@ func newLoadCmd() *cobra.Command {
 	var tags []string
 	cmd := &cobra.Command{
 		Use:   "load [--tag t]...",
-		Short: "Load matching secrets into the current shell (alias of `secrets load`)",
+		Short: "Load matching secrets into the current shell (same as `ep secret load`)",
 		Long: `Loads the secrets of the selected workspace into this shell session as environment
 variables. With --tag, only secrets carrying ALL the given tags are loaded. Notes are never
 loaded, and expired secrets are skipped with a warning.
@@ -65,7 +65,7 @@ everything loaded since the last unload. Without the hook, use "ep run -- <comma
 func newUnloadCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "unload",
-		Short: "Remove the variables that `load` set in this shell (alias of `secrets unload`)",
+		Short: "Remove the variables that `load` set in this shell (same as `ep secret unload`)",
 		Long: `Removes every variable loaded into this shell since the last unload (the names are
 kept in ENVPIN_LOADED), then ENVPIN_LOADED itself. Needs the shell hook; messages go to
 standard error and --json is ignored when run through the hook.`,

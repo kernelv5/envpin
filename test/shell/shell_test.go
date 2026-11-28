@@ -844,29 +844,39 @@ func countLines(lines []string, sub string) int {
 	return n
 }
 
-// `secrets load|unload` need the `secrets` command group (T10). Skipped until it exists.
+// `ep secret load|unload` go through the hook under both names of the group: `secret` and the
+// older `secrets`.
 func TestRealSecretsLoadUnload(t *testing.T) {
 	probe := exec.Command(filepath.Join(realBin, exeName()), "secrets", "load", "--help")
 	if out, err := probe.CombinedOutput(); err != nil || !strings.Contains(string(out), "--tag") {
 		t.Skip("`ep secrets load` is not available yet (the secrets command group is T10)")
 	}
 	for _, sh := range availableShells(t) {
-		t.Run(sh.name, func(t *testing.T) {
+		for _, group := range []string{"secret", "secrets"} {
+			sh, group := sh, group
+			t.Run(sh.name+"/"+group, func(t *testing.T) { realSecretsLoadUnload(t, sh, group) })
+		}
+	}
+}
+
+func realSecretsLoadUnload(t *testing.T, sh shellDef, group string) {
+	{
+		func() {
 			fx := startServer(t)
 			d := sh.d
 			extra := []string{"ENVPIN_SERVER=" + fx.url, "ENVPIN_TOKEN=" + fx.admin, "ENVPIN_WORKSPACE=dev"}
 			o := runScript(t, sh, realBin, extra, lines(
 				d.header(true, sh.hookArg, ""),
-				d.mark("load"), d.run("secrets", "load", "--tag", "a", "--tag", "b"), d.dump(allKeys...),
-				d.mark("unload"), d.run("--json", "secrets", "unload"), d.dump(allKeys...), d.env("ENVPIN_LOADED"),
-				d.mark("mask"), d.run("secrets", "get", "A_ONLY"), d.runStdin("y", "security", "off"), d.run("secrets", "get", "A_ONLY"),
-				d.run("security", "on"), d.run("secrets", "get", "A_ONLY"),
+				d.mark("load"), d.run(group, "load", "--tag", "a", "--tag", "b"), d.dump(allKeys...),
+				d.mark("unload"), d.run("--json", group, "unload"), d.dump(allKeys...), d.env("ENVPIN_LOADED"),
+				d.mark("mask"), d.run(group, "get", "A_ONLY"), d.runStdin("y", "security", "off"), d.run(group, "get", "A_ONLY"),
+				d.run("security", "on"), d.run(group, "get", "A_ONLY"),
 				d.mark("end"), d.footer()))
 			// show/get mask by default; `security off` reveals only in this session; `security on` masks again.
 			eq(t, "mask", o.out["mask"], "plai********", "RC 0", "RC 0", valPlain, "RC 0", "RC 0", "plai********", "RC 0")
 			eq(t, "load", o.out["load"], append([]string{"RC 0"}, dumpWant(setOf(abKeys...), allKeys...)...)...)
 			eq(t, "unload", o.out["unload"], append(append([]string{"RC 0"}, dumpWant(nil, allKeys...)...), "ENV ENVPIN_LOADED=<unset>")...)
-		})
+		}()
 	}
 }
 
