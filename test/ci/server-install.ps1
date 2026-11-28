@@ -54,10 +54,10 @@ try {
     $o = Ep server status
     Check ($o -match 'Server:\s+running' -and $o -match 'Auto-start:\s+yes' -and $o.Contains(":$port") -and $o.Contains($cfg)) 'status (no flags) finds the installed server and its config' $o
 
-    Ep configure --yes --port $port | Out-Null
-    $env:ENVPIN_TOKEN = $t1; Ep login | Out-Null; Remove-Item Env:ENVPIN_TOKEN
+    # One command connects: host, port, then the token, as a person would type them.
+    "127.0.0.1`n$port`n$t1`n" | & $exe configure 2>&1 | Out-Null
     $o = Ep ping
-    Check ($o -match 'status: ok') 'client can log in with the first-run token' $o
+    Check ($o -match 'status: ok') 'ep configure sets the address and logs in with the first-run token' $o
 
     $o = Ep server install --config $cfg
     Check ($rc -eq 0) 'install again is harmless' $o

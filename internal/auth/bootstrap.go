@@ -71,7 +71,7 @@ func Bootstrap(st *store.Store, dataDir string, out io.Writer, reveal bool) (*Bo
 		"Admin token (shown once):  %s\n"+
 		"Web UI login:              admin / %s\n"+
 		"Also saved (owner-only) to: %s\n"+
-		"Next: ep configure && ep login\n"+
+		"Next: ep configure\n"+
 		"===================================================\n\n", plain, password, file)
 	return &BootstrapResult{Created: true, Token: plain, Password: password, File: file}, nil
 }

@@ -163,7 +163,7 @@ The CLI follows Terraform's style (`ep workspace select dev`) and works the same
 
 | Command | What it does |
 | --- | --- |
-| `ep configure` | Interactive: server host (default `127.0.0.1`), port (default `7700`), scheme (HTTPS if the server offers it, else HTTP). Saves to the client config |
+| `ep configure` | Interactive: server host (default `127.0.0.1`), port (default `7700`), scheme (HTTPS if the server offers it, else HTTP). Saves to the client config. Then asks for a token (hidden input), verifies and stores it, unless a stored token is still valid; skipped with `--yes`, `--json`, an empty answer or no input |
 | `ep login` | Prompts for a token (or reads `ENVPIN_TOKEN`), verifies it, stores it in the client config (0600) |
 | `ep logout` | Removes the stored token |
 | `ep ping` | Round trip to the server. Prints `status: ok`, server address, response time in ms, and whether the token is valid |

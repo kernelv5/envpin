@@ -248,12 +248,17 @@ func promptSecret(cmd *cobra.Command, label string) (string, error) {
 	fmt.Fprintln(cmd.ErrOrStderr())
 	if err != nil {
 		if err == io.EOF {
-			return "", fmt.Errorf("no input for %q", label)
+			return "", &noInputError{label: label}
 		}
 		return "", err
 	}
 	return line, nil
 }
+
+// noInputError is returned by promptSecret when the input ended before a value was given.
+type noInputError struct{ label string }
+
+func (e *noInputError) Error() string { return fmt.Sprintf("no input for %q", e.label) }
 
 // promptNewSecret reads a new password; on a terminal it asks twice and requires a match.
 func promptNewSecret(cmd *cobra.Command, label string) (string, error) {

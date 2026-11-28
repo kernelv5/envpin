@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"github.com/kernelv5/envpin/internal/client"
 	"github.com/kernelv5/envpin/internal/config"
 	"github.com/kernelv5/envpin/internal/version"
+	"github.com/kernelv5/envpin/internal/wire"
 	"github.com/spf13/cobra"
 )
 
@@ -39,7 +41,7 @@ func newConfigureCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "configure",
-		Short: "Set the server address (host, port, https/http)",
+		Short: "Connect to a server: set its address and log in",
 		Long: `Set where the ep server is. Asks for host (default 127.0.0.1) and port (default 7700),
 then detects the scheme: HTTPS if the server offers it, otherwise HTTP.
 
@@ -52,7 +54,13 @@ fingerprint and the server presents a different certificate (even at another add
 --yes and piped input are refused. Re-trust it interactively (type the word yes) or pass
 --trust-fingerprint <sha256-hex> with the new fingerprint, checked on the server first.
 
-Your stored token and selected workspace are kept.`,
+Then it logs you in: it asks for your access token (hidden input), checks it with the server
+and stores it. A stored token that the server still accepts is kept and you are not asked.
+Press Enter at the token prompt to skip; 'ep login' does this step on its own later.
+
+With --yes nothing is asked: the defaults are used and the login step is skipped. With --json
+the login step is skipped too.
+Your selected workspace is kept.`,
 		Example: `  ep configure
   ep configure --host 10.0.0.5 --port 7700 --yes
   ep configure --host 127.0.0.1 --scheme http
@@ -128,7 +136,7 @@ Your stored token and selected workspace are kept.`,
 				res, err := client.Probe(host, port, scheme, cfg.TLSFingerprint)
 				if err != nil {
 					if client.IsUnreachable(err) {
-						return fmt.Errorf("cannot reach a server at %s: is `ep server` running? (use --scheme http to save the address without checking)", addr)
+						return fmt.Errorf("cannot reach a server at %s: check it with `ep server status` (use --scheme http to save the address without checking)", addr)
 					}
 					return err
 				}
@@ -176,18 +184,126 @@ Your stored token and selected workspace are kept.`,
 			if newPin != "" {
 				fmt.Fprintln(cmd.OutOrStdout(), "Certificate fingerprint pinned.")
 			}
-			if cfg.Token == "" {
-				fmt.Fprintln(cmd.OutOrStdout(), "Next: run `ep login`.")
+			if yes {
+				if cfg.Token == "" {
+					fmt.Fprintln(cmd.OutOrStdout(), "Next: run `ep login`.")
+				}
+				return nil
 			}
-			return nil
+			return loginAfterConfigure(cmd, cfg)
 		},
 	}
 	cmd.Flags().StringVar(&host, "host", "", "server host (default 127.0.0.1)")
 	cmd.Flags().IntVar(&port, "port", 0, "server port (default 7700)")
 	cmd.Flags().StringVar(&scheme, "scheme", "auto", "auto | http | https")
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "non-interactive: use defaults and trust a NEW self-signed certificate (never replaces a pinned one)")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "ask nothing: use defaults, skip the login step and trust a NEW self-signed certificate (never replaces a pinned one)")
 	cmd.Flags().StringVar(&trustFP, "trust-fingerprint", "", "trust the server certificate with this SHA-256 fingerprint (required to replace a pinned certificate non-interactively)")
 	return cmd
+}
+
+// errTokenRejected means the server answered and refused the token.
+var errTokenRejected = errors.New("token rejected")
+
+// verifyAndStoreToken checks tok against the server in res and, when the server accepts it,
+// stores it in the client config. A refused token returns errTokenRejected and saves nothing.
+func verifyAndStoreToken(cfg *config.Client, res config.Resolved, tok string) (*wire.Ping, error) {
+	res.Token = tok
+	api, err := client.New(res)
+	if err != nil {
+		return nil, err
+	}
+	api.Token = tok
+	p, err := api.Ping()
+	if err != nil {
+		var ae *client.APIError
+		if errors.As(err, &ae) && ae.Status == 401 {
+			return nil, errTokenRejected
+		}
+		return nil, friendly(err)
+	}
+	cfg.Token = tok
+	if err := cfg.Save(); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func printLoggedIn(out io.Writer, p *wire.Ping, server string) {
+	fmt.Fprintf(out, "Logged in as %s (%s) on %s.\n", sanitize(p.User), sanitize(p.Role), sanitize(server))
+	switch {
+	case p.RunOnly:
+		fmt.Fprintln(out, "This is a run-only token: it can run commands with secrets but never reads values.")
+	case p.ReadOnly:
+		fmt.Fprintln(out, "This is a read-only token.")
+	}
+}
+
+// loginAfterConfigure is the second half of `ep configure`: it makes sure a token the server
+// accepts is stored. It never fails the command for a skipped or missing token, because the
+// address is already saved; only a token that was given and refused is an error.
+func loginAfterConfigure(cmd *cobra.Command, cfg *config.Client) error {
+	out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
+	const later = "Next: run `ep login`."
+	res := cfg.Resolve()
+	if res.ServerFromEnv && client.CanonicalURL(res.Server) != client.CanonicalURL(cfg.Server) {
+		// A token must be checked against the saved server, which is not the one in use.
+		fmt.Fprintln(out, later)
+		return nil
+	}
+	if res.Token != "" {
+		api, err := client.New(res)
+		if err != nil {
+			return err
+		}
+		p, err := api.Ping()
+		var ae *client.APIError
+		switch {
+		case err == nil:
+			fmt.Fprintf(out, "Already logged in as %s (%s).\n", sanitize(p.User), sanitize(p.Role))
+			return nil
+		case errors.As(err, &ae) && ae.Status == 401:
+			if res.TokenFromEnv {
+				fmt.Fprintln(errOut, "The token in ENVPIN_TOKEN is not valid for this server. Unset it, then run `ep login`.")
+				return nil
+			}
+			fmt.Fprintln(errOut, "The saved token is not valid for this server.")
+		default:
+			fmt.Fprintf(errOut, "Could not check the saved token: %v\n", friendly(err))
+			fmt.Fprintln(out, later)
+			return nil
+		}
+	}
+
+	_, isTTY := inputFile(cmd)
+	fmt.Fprintln(errOut, "Log in: paste your access token (epk_...). `ep server install` printed the admin token.")
+	fmt.Fprintln(errOut, "The input is hidden. Press Enter to skip.")
+	for attempt := 1; ; attempt++ {
+		tok, err := promptSecret(cmd, "Token")
+		if err != nil {
+			var none *noInputError
+			if errors.As(err, &none) {
+				fmt.Fprintln(out, later)
+				return nil
+			}
+			return err
+		}
+		if tok = strings.TrimSpace(tok); tok == "" {
+			fmt.Fprintln(out, later)
+			return nil
+		}
+		p, err := verifyAndStoreToken(cfg, res, tok)
+		if err == nil {
+			printLoggedIn(out, p, res.Server)
+			return nil
+		}
+		if !errors.Is(err, errTokenRejected) {
+			return err
+		}
+		if !isTTY || attempt == 3 {
+			return errors.New("the server rejected this token (invalid, revoked or expired). The server address was saved; run `ep login` to try again")
+		}
+		fmt.Fprintln(errOut, "The server rejected this token. Try again, or press Enter to skip.")
+	}
 }
 
 // ---- login / logout ----
@@ -226,23 +342,11 @@ stores it in the client config (owner-only file). The token is never printed.`,
 			if tok == "" {
 				return errors.New("no token given")
 			}
-			res := s.Res
-			res.Token = tok
-			api, err := client.New(res)
+			p, err := verifyAndStoreToken(s.Cfg, s.Res, tok)
 			if err != nil {
-				return err
-			}
-			api.Token = tok
-			p, err := api.Ping()
-			if err != nil {
-				var ae *client.APIError
-				if errors.As(err, &ae) && ae.Status == 401 {
+				if errors.Is(err, errTokenRejected) {
 					return errors.New("the server rejected this token (invalid, revoked or expired); nothing was saved")
 				}
-				return friendly(err)
-			}
-			s.Cfg.Token = tok
-			if err := s.Cfg.Save(); err != nil {
 				return err
 			}
 			if global.JSON {
@@ -251,14 +355,7 @@ stores it in the client config (owner-only file). The token is never printed.`,
 					"read_only": p.ReadOnly, "run_only": p.RunOnly, "server": s.Res.Server,
 				})
 			}
-			out := cmd.OutOrStdout()
-			fmt.Fprintf(out, "Logged in as %s (%s) on %s.\n", sanitize(p.User), sanitize(p.Role), sanitize(s.Res.Server))
-			switch {
-			case p.RunOnly:
-				fmt.Fprintln(out, "This is a run-only token: it can run commands with secrets but never reads values.")
-			case p.ReadOnly:
-				fmt.Fprintln(out, "This is a read-only token.")
-			}
+			printLoggedIn(cmd.OutOrStdout(), p, s.Res.Server)
 			return nil
 		},
 	}

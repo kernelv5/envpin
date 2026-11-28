@@ -213,8 +213,7 @@ Step 1. Install and start the server
 
 Step 2. Connect and log in
 
-    ep configure --yes
-    ep login          # paste the admin token when asked
+    ep configure      # press Enter for host and port, then paste the admin token
     ep ping           # prints "status: ok" when everything works
 
 Step 3. Store your first secret

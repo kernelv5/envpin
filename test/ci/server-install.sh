@@ -72,10 +72,13 @@ out=$("$BIN" server status 2>&1 </dev/null)
 { has "$out" "Server:      running" && has "$out" "Auto-start:  yes" && has "$out" ":$PORT" && has "$out" "$CFG"; }
 check $? "status (no flags) finds the installed server and its config" "$out"
 
-"$BIN" configure --yes --port "$PORT" >/dev/null 2>&1
-ENVPIN_TOKEN="$T1" "$BIN" login >/dev/null 2>&1
+# One command connects: host, port, then the token, as a person would type them.
+printf '127.0.0.1
+%s
+%s
+' "$PORT" "$T1" | "$BIN" configure >/dev/null 2>&1
 out=$("$BIN" ping 2>&1)
-has "$out" "status: ok"; check $? "client can log in with the first-run token" "$out"
+has "$out" "status: ok"; check $? "ep configure sets the address and logs in with the first-run token" "$out"
 
 out=$("$BIN" server install --config "$CFG" 2>&1 </dev/null); rc=$?
 check $rc "install again is harmless" "$out"

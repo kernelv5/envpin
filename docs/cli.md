@@ -40,9 +40,18 @@ ep -w staging show --type secret
 
 ### `ep configure`
 
-Sets the server address. It asks for the host (default `127.0.0.1`), the port (default `7700`) and
-the scheme (`auto`: HTTPS if the server offers it, else HTTP). It keeps your token and selected
-workspace.
+Connects the client to a server: it sets the address and logs you in.
+
+1. It asks for the host (default `127.0.0.1`) and the port (default `7700`). The scheme is
+   `auto`: HTTPS if the server offers it, else HTTP.
+2. It asks for your access token with hidden input, checks it with the server and stores it.
+   Press Enter to skip this step. If a stored token is still accepted by the server, it is
+   kept and you are not asked. A token the server rejects is not stored, and the command
+   exits with an error; the address stays saved.
+
+Your selected workspace is kept. With `--yes` nothing is asked: the defaults are used and the
+login step is skipped. `--json` skips the login step too. In scripts, use `--yes` and then
+`ep login`, which also reads `ENVPIN_TOKEN`.
 
 If the server uses a self-signed certificate, the command shows its SHA-256 fingerprint and asks
 whether to trust it. The fingerprint is then pinned in the client config. A pinned certificate is
@@ -56,7 +65,7 @@ never replaced automatically. If the server shows a different certificate, the c
 | `--port <n>` | Server port (default `7700`) |
 | `--scheme <auto\|http\|https>` | Scheme (default `auto`) |
 | `--trust-fingerprint <sha256-hex>` | Trust the server certificate with this fingerprint. Required to replace a pinned certificate without a prompt. |
-| `-y`, `--yes` | Use the defaults and trust a **new** self-signed certificate. Never replaces a pinned one. |
+| `-y`, `--yes` | Ask nothing: use the defaults, skip the login step and trust a **new** self-signed certificate. Never replaces a pinned one. |
 
 Examples:
 
@@ -70,7 +79,8 @@ ep configure --host 10.0.0.5 --trust-fingerprint 3f1c...e9a0
 ### `ep login`
 
 Reads a token from `ENVPIN_TOKEN` or a hidden prompt, checks it with the server, and stores it in
-the client config (owner-only). The token is never printed.
+the client config (owner-only). The token is never printed. `ep configure` already does this
+on the first setup; use `ep login` to change the token later, or in scripts.
 
 ```sh
 ep login

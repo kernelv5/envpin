@@ -231,14 +231,14 @@ Then point the client at the server and log in:
 
 ```sh
 ep configure
-ep login
 ep ping
 ```
 
-- `ep configure` asks for the host (default `127.0.0.1`), the port (default `7700`) and the
-  scheme. It uses HTTPS when the server offers it, and HTTP otherwise.
-- `ep login` asks for the token with hidden input. It checks the token and stores it in the
-  client config, which is readable by you only.
+- `ep configure` asks for the host (default `127.0.0.1`) and the port (default `7700`); press
+  Enter to accept a default. It uses HTTPS when the server offers it, and HTTP otherwise.
+  Then it asks for the token with hidden input, checks it and stores it in the client
+  config, which is readable by you only.
+- To change the token later without touching the address, run `ep login`.
 - `ep ping` prints `status: ok` when everything works.
 
 `admin-token.txt` holds the only copy of the web UI password. Save both values in a password

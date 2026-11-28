@@ -3,6 +3,20 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-11-28
+
+### Changed
+
+- `ep configure` now also logs you in: after the server address it asks for your token
+  (hidden input), checks it and stores it. Press Enter to skip. A stored token that the
+  server still accepts is kept without asking. `--yes` and `--json` skip the login
+  step, so scripts that use them behave as before. A script that pipes answers to `ep configure`
+  without `--yes` must not send extra lines: the line after the port (and after a certificate
+  answer) is now read as the token. `ep login` is unchanged.
+- The setup instructions (installers, `ep server install`, README, install guide) now say
+  `ep configure` only, in place of `ep configure --yes` followed by `ep login`.
+- The "cannot reach a server" error of `ep configure` points to `ep server status`.
+
 ## [1.1.0] - 2026-11-28
 
 ### Changed
