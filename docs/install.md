@@ -324,7 +324,7 @@ ep server install --dry-run
 ep server install
 systemctl --user daemon-reload && systemctl --user enable --now envpin
 systemctl --user status envpin
-journalctl --user -u ep -f
+journalctl --user -u envpin -f
 ```
 
 The unit file is `~/.config/systemd/user/envpin.service`. It runs
@@ -343,7 +343,7 @@ ran `sudo` (`SUDO_USER`):
 sudo ep server install --system
 sudo systemctl daemon-reload && sudo systemctl enable --now envpin
 sudo systemctl status envpin
-sudo journalctl -u ep -f
+sudo journalctl -u envpin -f
 ```
 
 The system unit is `/etc/systemd/system/envpin.service`.
@@ -384,7 +384,7 @@ Start-Service envpin
 Get-Service envpin
 ```
 
-The service is named `ep`. It starts automatically and runs as `LocalSystem`. The install
+The service is named `envpin`. It starts automatically and runs as `LocalSystem`. The install
 adds SYSTEM to the owner-only access lists of the data directory, the master key file and the
 config file, so the service can read them. Nobody else gains access.
 
