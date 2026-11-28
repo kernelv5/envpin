@@ -232,6 +232,9 @@ func installServer(cmd *cobra.Command, system, dryRun bool) error {
 	if err := service.InstallAuto(service.Options{Cfg: cfg, System: system, Out: &report, Err: errw}); err != nil {
 		return err
 	}
+	if err := service.RecordInstalledArgs(service.Options{Cfg: cfg, System: system}); err != nil {
+		fmt.Fprintf(errw, "warning: could not record the installed server's settings: %v\n", err)
+	}
 	if err := service.Start(cfg); err != nil {
 		_, _ = io.Copy(errw, &report)
 		return fmt.Errorf("the auto-start is set up, but the server could not be started: %w", err)
@@ -377,6 +380,7 @@ with everything in place.`,
 			if err := service.Uninstall(cfg); err != nil {
 				return err
 			}
+			service.ForgetInstalledArgs()
 			out := cmd.OutOrStdout()
 			fmt.Fprintln(out, "Removed. The server no longer starts automatically.")
 			fmt.Fprintf(out, "Your data is still in %s.\n", cfg.Storage.DataDir)

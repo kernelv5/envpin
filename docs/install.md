@@ -604,10 +604,17 @@ Your data file and config stay where they are. Back up before you upgrade.
 
    The command asks for a backup passphrase. Keep it safe.
 
-2. Stop the server or the service.
-3. Install the new version with the same method you used first. For example, run the one-line
-   installer again, or run `go install ...@latest`.
-4. Start the server again, then check the versions:
+2. Install the new version with the same method you used first. For example, run the one-line
+   installer again. If the server was set up with `ep server install` and is running, the
+   installer stops it, replaces the binary and starts it again.
+3. If you installed another way, or run the server in a terminal, restart it yourself:
+
+   ```sh
+   ep server stop
+   ep server start
+   ```
+
+4. Check the versions:
 
    ```sh
    ep show version
@@ -616,7 +623,8 @@ Your data file and config stay where they are. Back up before you upgrade.
    The client warns when its version is too old for the server, or when the major versions
    differ.
 
-On Windows, stop the server first. The installer cannot replace `ep.exe` while it runs.
+On Windows a running server keeps `ep.exe` in use. If the installer cannot replace it, stop the
+server (`ep server stop`, or `Ctrl+C` in its window) and run the installer again.
 
 ## Uninstall
 

@@ -69,6 +69,7 @@ function Base-Env([string]$installDir) {
         ENVPIN_API_URL        = "http://127.0.0.1:$port/api/latest.json"
         ENVPIN_INSTALL_DIR    = $installDir
         ENVPIN_NO_PATH_UPDATE = '1'
+        ENVPIN_NO_SERVER_RESTART = '1'
         ENVPIN_VERSION        = $tag
     }
 }

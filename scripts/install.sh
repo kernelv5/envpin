@@ -6,6 +6,8 @@
 # Environment variables (all optional):
 #   ENVPIN_VERSION        release to install, e.g. 1.0.0 or v1.0.0 (default: latest)
 #   ENVPIN_INSTALL_DIR    where to put the binary (default: $HOME/.local/bin)
+#   ENVPIN_NO_SERVER_RESTART  set to 1 to leave an installed, running server alone
+#                          (by default it is stopped for the upgrade and started again)
 #
 # Test-only overrides (used by scripts/test-install.sh):
 #   ENVPIN_DOWNLOAD_BASE  download base URL; files are fetched from <base>/<tag>/<file>
@@ -166,9 +168,24 @@ main() {
     *) dir="$PWD/$dir" ;;
   esac
   mkdir -p "$dir" || die "could not create install directory: $dir"
+  # An installed server keeps running the old binary: stop it now, start it after the replace.
+  restart=0
+  if [ -x "$dir/ep" ] && [ "${ENVPIN_NO_SERVER_RESTART:-}" != 1 ]; then
+    state=$("$dir/ep" server status </dev/null 2>/dev/null || true)
+    case "$state" in
+      *"Server:      running"*"Auto-start:  yes"*)
+        info "Stopping the envpin server for the upgrade..."
+        if "$dir/ep" server stop </dev/null >/dev/null 2>&1; then restart=1; fi
+        ;;
+    esac
+  fi
   cp "$tmp/extract/ep" "$dir/envpin.tmp" || die "could not copy ep to $dir"
   chmod 755 "$dir/envpin.tmp"
   mv -f "$dir/envpin.tmp" "$dir/ep" || die "could not replace $dir/ep"
+  if [ "$restart" = 1 ]; then
+    info "Starting the envpin server again..."
+    "$dir/ep" server start </dev/null || info "Could not start the server again. Run: ep server start"
+  fi
 
   info ""
   info "envpin $TAG installed to $dir/ep"

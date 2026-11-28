@@ -190,9 +190,9 @@ func printLinuxNext(o Options, system bool) {
 	if system {
 		sc, jc = "sudo systemctl", "sudo journalctl -u envpin"
 	}
-	verb := "Next steps"
+	verb := "'ep server install' runs the start command for you. The manual equivalents"
 	if o.DryRun {
-		verb = "After a real install, run"
+		verb = "A real install then starts the server. The manual equivalents"
 	}
 	fmt.Fprintf(o.Out, "%s:\n", verb)
 	fmt.Fprintf(o.Out, "  Start and enable at boot:  %s daemon-reload && %s enable --now envpin\n", sc, sc)
@@ -205,7 +205,7 @@ func printLinuxNext(o Options, system bool) {
 		fmt.Fprintf(o.Out, "  Remove:                    systemctl --user disable --now envpin && rm %s && systemctl --user daemon-reload\n", rm)
 		fmt.Fprintln(o.Out, "  Keep it running after you log out (and start it at boot):  loginctl enable-linger $USER")
 	}
-	fmt.Fprintf(o.Out, "  First run: the admin token and web password are not logged; they are in <data dir>/admin-token.txt (owner-only; run `ep server` once in a terminal to see them printed).\n")
+	fmt.Fprintf(o.Out, "  First run: the admin token and web password are not logged; they are in <data dir>/admin-token.txt (owner-only; `ep server install` prints them when run in a terminal).\n")
 }
 
 func path0(system bool) string {

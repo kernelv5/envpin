@@ -85,7 +85,7 @@ func install(o Options, p *Plan) error {
 		}
 	}
 	if _, err := os.Stat(filepath.Join(p.DataDir, "envpin.db")); os.IsNotExist(err) {
-		fmt.Fprintf(o.Out, "Tip: run `ep server` once in this terminal first (stop it with Ctrl+C): it prints the first-run admin credentials to you and creates the data files as you. A service started first writes them (<data dir>\admin-token.txt) as SYSTEM, where only an elevated prompt can take ownership and read them.\n")
+		fmt.Fprintf(o.Out, "Tip: run `ep server install` (without --system) once first, then `ep server uninstall`: it prints the first-run admin credentials to you and creates the data files as you. A service started first writes them (<data dir>\admin-token.txt) as SYSTEM, where only an elevated prompt can take ownership and read them.\n")
 	}
 	fmt.Fprintln(o.Out)
 
@@ -214,9 +214,9 @@ func grantSystem(path string, isDir bool) error {
 }
 
 func printWindowsNext(o Options) {
-	verb := "Next steps (elevated PowerShell)"
+	verb := "'ep server install --system' starts the service for you. The manual equivalents (elevated PowerShell)"
 	if o.DryRun {
-		verb = "After a real install, run (elevated PowerShell)"
+		verb = "A real install then starts the service. The manual equivalents (elevated PowerShell)"
 	}
 	fmt.Fprintf(o.Out, "%s:\n", verb)
 	fmt.Fprintf(o.Out, "  Start:        Start-Service %s\n", Name)

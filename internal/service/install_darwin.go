@@ -63,9 +63,9 @@ func install(o Options, p *Plan) error {
 }
 
 func printDarwinNext(o Options, plistPath, logDir string) {
-	verb := "Next steps"
+	verb := "'ep server install' runs the start command for you. The manual equivalents"
 	if o.DryRun {
-		verb = "After a real install, run"
+		verb = "A real install then starts the server. The manual equivalents"
 	}
 	target := "gui/$(id -u)/" + LaunchdLabel
 	fmt.Fprintf(o.Out, "%s:\n", verb)
@@ -75,5 +75,5 @@ func printDarwinNext(o Options, plistPath, logDir string) {
 	fmt.Fprintf(o.Out, "  Restart:                           launchctl kickstart -k %s\n", target)
 	fmt.Fprintf(o.Out, "  Remove:                            launchctl bootout %s && rm %s\n", target, shq(plistPath))
 	fmt.Fprintf(o.Out, "  If you re-install while it is loaded, run the bootout command first.\n")
-	fmt.Fprintf(o.Out, "  First run: the admin token and web password are not logged; they are in <data dir>/admin-token.txt (owner-only; run `ep server` once in a terminal to see them printed).\n")
+	fmt.Fprintf(o.Out, "  First run: the admin token and web password are not logged; they are in <data dir>/admin-token.txt (owner-only; `ep server install` prints them when run in a terminal).\n")
 }

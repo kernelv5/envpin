@@ -1,7 +1,10 @@
 package service
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 
 	"github.com/kernelv5/envpin/internal/config"
 )
@@ -41,4 +44,48 @@ func Uninstall(cfg *config.Server) error { return uninstall(cfg) }
 
 // RegisteredArgs returns the server flags stored in the registration (for example
 // --config <path>), or nil when the platform's default locations apply.
-func RegisteredArgs() []string { return registeredArgs() }
+func RegisteredArgs() []string {
+	if a := registeredArgs(); len(a) > 0 {
+		return a
+	}
+	return readInstalledArgs()
+}
+
+// installedArgsPath is a small file next to the default config file that records the
+// flags of the installed server, so `ep server status` and friends find a server that
+// was installed with --config. It holds paths only, nothing secret.
+func installedArgsPath() string {
+	return filepath.Join(filepath.Dir(config.DefaultServerPath()), "installed-server.json")
+}
+
+// RecordInstalledArgs stores the flags the registration for o runs the server with.
+func RecordInstalledArgs(o Options) error {
+	p, err := Prepare(o)
+	if err != nil {
+		return err
+	}
+	b, err := json.Marshal(p.Args()[1:])
+	if err != nil {
+		return err
+	}
+	path := installedArgsPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, b, 0o644) //nolint:gosec // G306: paths only; must stay readable by the user after a sudo install
+}
+
+// ForgetInstalledArgs removes the record written by RecordInstalledArgs.
+func ForgetInstalledArgs() { _ = os.Remove(installedArgsPath()) }
+
+func readInstalledArgs() []string {
+	b, err := os.ReadFile(installedArgsPath())
+	if err != nil {
+		return nil
+	}
+	var args []string
+	if json.Unmarshal(b, &args) != nil {
+		return nil
+	}
+	return args
+}

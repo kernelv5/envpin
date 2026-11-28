@@ -80,6 +80,46 @@ jobs:
             exit 1
           fi
 
+  server-install:
+    # A real `ep server install` on a disposable runner: registers the auto-start for the
+    # runner's user, starts the server, resets the admin credentials, removes it again.
+    name: server install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Start a systemd user session (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$(id -un)"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for i in $(seq 1 30); do
+            systemctl --user show-environment >/dev/null 2>&1 && break
+            sleep 1
+          done
+          systemctl --user show-environment >/dev/null
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+
+      - name: ep server install, status, stop, start, reset-admin, uninstall (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: bash test/ci/server-install.sh
+
+      - name: ep server install, status, stop, start, reset-admin, uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./test/ci/server-install.ps1
+
   web:
     name: web unit tests
     runs-on: ubuntu-latest

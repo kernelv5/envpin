@@ -147,7 +147,7 @@ expect_fail() {
 run_install() {
   dir=$1
   shift
-  env PATH="$SHIM:$PATH" ENVPIN_DOWNLOAD_BASE="$BASE" ENVPIN_API_URL="$API" ENVPIN_INSTALL_DIR="$dir" "$@" sh "$INSTALL"
+  env PATH="$SHIM:$PATH" ENVPIN_DOWNLOAD_BASE="$BASE" ENVPIN_API_URL="$API" ENVPIN_INSTALL_DIR="$dir" ENVPIN_NO_SERVER_RESTART=1 "$@" sh "$INSTALL"
 }
 
 # restore_release: put the untouched release files back in place.
@@ -298,7 +298,7 @@ D7="$WORK/t-cosign-ok/bin"
 printf 'sig' > "$REL/$CHECKSUMS.sig"
 printf 'pem' > "$REL/$CHECKSUMS.pem"
 cosign_run() {
-  env PATH="$SHIM:$COSIGN_SHIM:$PATH" ENVPIN_DOWNLOAD_BASE="$BASE" ENVPIN_INSTALL_DIR="$1" \
+  env PATH="$SHIM:$COSIGN_SHIM:$PATH" ENVPIN_DOWNLOAD_BASE="$BASE" ENVPIN_INSTALL_DIR="$1" ENVPIN_NO_SERVER_RESTART=1 \
     ENVPIN_VERSION="$TAG" FAKE_UNAME_S=Linux FAKE_UNAME_M=x86_64 FAKE_COSIGN_LOG="$COSIGN_LOG" \
     FAKE_COSIGN_FAIL="${2:-0}" sh "$INSTALL"
 }

@@ -6,6 +6,8 @@
 #   ENVPIN_VERSION        release to install, e.g. 1.0.0 or v1.0.0 (default: latest)
 #   ENVPIN_INSTALL_DIR    install folder (default: %LOCALAPPDATA%\Programs\envpin)
 #   ENVPIN_NO_PATH_UPDATE set to 1 to leave the user PATH unchanged
+#   ENVPIN_NO_SERVER_RESTART  set to 1 to leave an installed, running server alone
+#                          (by default it is stopped for the upgrade and started again)
 #
 # Test-only overrides (used by scripts/test-install.ps1 and test/install):
 #   ENVPIN_DOWNLOAD_BASE  download base URL; files are fetched from <base>/<tag>/<file>
@@ -144,11 +146,30 @@ function Install-EnvPin {
         # ---- install (only ep.exe is copied)
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         $dest = Join-Path $dir 'ep.exe'
+        # An installed server runs from this ep.exe and keeps it in use: stop it for the
+        # replace and start it again afterwards.
+        $restart = $false
+        if ((Test-Path -LiteralPath $dest -PathType Leaf) -and $env:ENVPIN_NO_SERVER_RESTART -ne '1') {
+            try {
+                $state = ($null | & $dest server status 2>$null | Out-String)
+                if ($state -match 'Server:\s+running' -and $state -match 'Auto-start:\s+yes') {
+                    Write-Host 'Stopping the envpin server for the upgrade...'
+                    $null | & $dest server stop *> $null
+                    if ($LASTEXITCODE -eq 0) { $restart = $true }
+                }
+            }
+            catch { $restart = $false }
+        }
         try {
             Copy-Item -LiteralPath $exe -Destination $dest -Force -ErrorAction Stop
         }
         catch {
-            throw "Could not replace $dest. Stop any running envpin process (for example 'ep server') and run the installer again. ($($_.Exception.Message))"
+            throw "Could not replace $dest. Stop the envpin server (ep server stop, or Ctrl+C in its window) and run the installer again. ($($_.Exception.Message))"
+        }
+        if ($restart) {
+            Write-Host 'Starting the envpin server again...'
+            $null | & $dest server start
+            if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not start the server again. Run: ep server start' }
         }
         Write-Host ''
         Write-Host "envpin $tag installed to $dest"
