@@ -1,0 +1,121 @@
+# GoReleaser configuration for envpin.
+# Artifact names are a contract with scripts/install.sh and scripts/install.ps1
+# (see docs/architecture.md, "Release artifacts"). Do not rename them.
+version: 2
+
+project_name: envpin
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: envpin
+    main: ./cmd/ep
+    binary: ep
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/kernelv5/envpin/internal/version.Version={{.Version}}
+      - -X github.com/kernelv5/envpin/internal/version.Commit={{.Commit}}
+      - -X github.com/kernelv5/envpin/internal/version.Date={{.Date}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    # Exactly the five SPEC targets: windows/arm64 is not shipped.
+    ignore:
+      - goos: windows
+        goarch: arm64
+    # Reproducible builds: stamp the commit date, not the build time.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: envpin
+    ids:
+      - envpin
+    formats:
+      - tar.gz
+    # envpin_<version>_<os>_<arch>.tar.gz, envpin_<version>_windows_amd64.zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  # Only the build archives. Without this, GoReleaser regenerates the file after signing
+  # to include the .sig/.pem, and the published file no longer matches what cosign signed.
+  ids:
+    - envpin
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+  algorithm: sha256
+
+# Keyless cosign signature over the checksums file. Produces
+# envpin_<version>_checksums.txt.sig and envpin_<version>_checksums.txt.pem.
+# Needs the GitHub Actions OIDC token (permissions: id-token: write) and
+# cosign v2 (--output-signature/--output-certificate are the v2 flags).
+signs:
+  - id: cosign-checksums
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sig"
+    certificate: "${artifact}.pem"
+    args:
+      - sign-blob
+      - "--output-signature=${signature}"
+      - "--output-certificate=${certificate}"
+      - "${artifact}"
+      - "--yes"
+    output: true
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot-{{ .ShortCommit }}"
+
+changelog:
+  sort: asc
+  use: git
+  filters:
+    exclude:
+      - "^docs?:"
+      - "^test:"
+      - "^ci:"
+      - "^chore:"
+      - "^Merge (pull request|branch)"
+
+release:
+  github:
+    owner: kernelv5
+    name: envpin
+  # tags with a pre-release suffix (v1.0.0-rc1) are marked as pre-releases.
+  prerelease: auto
+  header: |
+    ## envpin {{ .Tag }}
+
+    Download the archive for your platform, or use the install scripts in `scripts/`.
+  footer: |
+    ## Verify your download
+
+    Every archive is listed with its SHA-256 in `envpin_{{ .Version }}_checksums.txt`.
+    The checksums file is signed with cosign (keyless, GitHub Actions identity):
+
+    ```sh
+    cosign verify-blob \
+      --certificate envpin_{{ .Version }}_checksums.txt.pem \
+      --signature envpin_{{ .Version }}_checksums.txt.sig \
+      --certificate-identity-regexp '^https://github.com/kernelv5/envpin/\.github/workflows/.+@refs/tags/v.+$' \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      envpin_{{ .Version }}_checksums.txt
+    sha256sum --check --ignore-missing envpin_{{ .Version }}_checksums.txt
+    ```
+
+    Or install with Go: `go install github.com/kernelv5/envpin/cmd/ep@{{ .Tag }}`

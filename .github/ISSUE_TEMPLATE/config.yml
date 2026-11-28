@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/kernelv5/envpin/security/advisories/new
+    about: Report security problems privately through a GitHub security advisory. Do not open a public issue for them.
+  - name: Documentation
+    url: https://github.com/kernelv5/envpin/tree/main/docs
+    about: Install guide, CLI reference, REST API, AI agent setup and security notes.

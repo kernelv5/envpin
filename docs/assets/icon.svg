@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">envpin icon</title>
+  <rect width="128" height="128" rx="28" fill="#2F6FEB"/>
+  <path d="M64 26 L94 36 V62 C94 82 80 96 64 103 C48 96 34 82 34 62 V36 Z" fill="#FFFFFF"/>
+  <path d="M52 56 L64 66 L52 76" fill="none" stroke="#2F6FEB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M70 78 H84" fill="none" stroke="#2F6FEB" stroke-width="6" stroke-linecap="round"/>
+</svg>

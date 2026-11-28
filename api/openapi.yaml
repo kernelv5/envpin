@@ -1,0 +1,2425 @@
+openapi: 3.0.3
+info:
+  title: envpin
+  version: 1.0.0
+  description: |
+    envpin is a self-hosted secrets service. This document describes the REST API under /api/v1
+    and the MCP endpoint POST /mcp (JSON-RPC 2.0, for AI agents; see SPEC section 8 for its tools).
+    The CLI and the web UI use only the REST API.
+
+    Conventions
+    - Every response carries the X-Envpin-Version header.
+    - Errors use one JSON shape: {"error": {"code": "...", "message": "..."}}. Messages never contain values.
+    - Authentication: a Bearer token (epk_...) or the web session cookie envpin_session.
+      Cookie calls that change state (POST, PUT, DELETE) also send the X-CSRF-Token header.
+    - Run-only tokens (flag run_only) get 403 from every endpoint that returns values.
+      Their only value path is POST /api/v1/env with purpose "run" and shell "json", which the run flow uses
+      to inject secrets into one child process.
+    - Failed authentication: 10 failures per minute per IP, then 429 with Retry-After: 60.
+    - An unknown path gets 404 not_found. A known path with the wrong method gets 405 method_not_allowed
+      with an Allow header.
+    - HEAD is accepted wherever GET is documented (Go's ServeMux), with the same headers and no body.
+    - Path segments such as {key} must be URL-escaped (for example Meeting%20notes).
+    - Secret values may not contain a NUL byte (400). Note titles (the key of a note) are 1 to 200 characters,
+      with no leading or trailing spaces, no '/' and no control characters.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: http://127.0.0.1:7700
+    description: Default local server. Use https:// when TLS is enabled.
+tags:
+  - name: Health
+    description: Liveness, version and API document.
+  - name: Auth
+    description: Web login, logout and session.
+  - name: Workspaces
+    description: Workspaces hold items. Admins create and delete them.
+  - name: Items
+    description: Secrets and notes. Tags filter with AND.
+  - name: Env
+    description: Shell code and JSON for load and run.
+  - name: Import and export
+    description: Bulk import and clear-text export of a workspace.
+  - name: Users
+    description: Admin only.
+  - name: Tokens
+    description: API tokens. Shown once, at creation.
+  - name: Settings
+    description: Admin only. Server settings and read-only server information.
+  - name: Audit
+    description: Admin only. Access log. Never contains values.
+  - name: Backup
+    description: Admin only.
+  - name: MCP
+    description: Model Context Protocol endpoint for AI agents (JSON-RPC 2.0).
+security:
+  - bearerAuth: []
+  - cookieAuth: []
+paths:
+  /api/v1/health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Liveness check
+      description: Anyone may call this. Used for monitoring.
+      security: []
+      responses:
+        '200':
+          description: Server is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/version:
+    get:
+      tags: [Health]
+      operationId: getVersion
+      summary: Server version and minimum CLI version
+      description: Anyone may call this. The CLI warns when its version is older than min_cli.
+      security: []
+      responses:
+        '200':
+          description: Version information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+              example:
+                server: 1.0.0
+                api: v1
+                min_cli: 1.0.0
+                tls: false
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/openapi.yaml:
+    get:
+      tags: [Health]
+      operationId: getOpenAPI
+      summary: This OpenAPI document
+      description: Anyone may call this. Returns this file as application/yaml.
+      security: []
+      responses:
+        '200':
+          description: The OpenAPI 3.0.3 document.
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/ping:
+    get:
+      tags: [Health]
+      operationId: ping
+      summary: Round trip with token check
+      description: Returns the caller's user, role and token flags, and the server time.
+      responses:
+        '200':
+          description: The caller is authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ping'
+              example:
+                status: ok
+                user: ai-agent
+                role: user
+                token_label: claude-code laptop
+                run_only: true
+                server_time: '2026-11-25T10:00:00Z'
+                version: 1.0.0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Web login
+      description: |
+        Username and password for a person. On success the server sets the envpin_session cookie
+        (HttpOnly, SameSite=Strict, Secure on HTTPS) and returns the CSRF token. Send that token in
+        X-CSRF-Token on every POST, PUT and DELETE call that uses the cookie.
+        A missing or wrong username or password gives 401 (the same message for every credential
+        failure). Only a body that is not valid JSON, or has unknown fields, gives 400.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+            example:
+              username: alice
+              password: s3cr3t-value
+      responses:
+        '200':
+          description: Logged in. The session cookie is set.
+          headers:
+            Set-Cookie:
+              description: envpin_session=...; Path=/; HttpOnly; SameSite=Strict (Secure on HTTPS)
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: |
+            Invalid username or password. Unlike token-authenticated calls, this response carries no
+            WWW-Authenticate header: the login is not a Bearer challenge.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: unauthorized
+                  message: invalid username or password
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: End the web session
+      description: |
+        Ends the web session and clears the cookie. Only web sessions can log out. A token gets 403.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      responses:
+        '204':
+          description: Logged out.
+          headers:
+            Set-Cookie:
+              description: Clears envpin_session.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/auth/session:
+    get:
+      tags: [Auth]
+      operationId: getSession
+      summary: Current web session
+      description: Returns the user, the CSRF token and the idle timeout. Only web sessions can call this. A token gets 403.
+      responses:
+        '200':
+          description: The current session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/workspaces:
+    get:
+      tags: [Workspaces]
+      operationId: listWorkspaces
+      summary: List visible workspaces
+      description: |
+        Returns only the workspaces the caller may see. The access field shows the effective level:
+        read, read-write, or run (run-only tokens).
+      responses:
+        '200':
+          description: Visible workspaces.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceList'
+              example:
+                workspaces:
+                  - name: default
+                    item_count: 2
+                    access: read-write
+                    created_at: '2026-11-20T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [Workspaces]
+      operationId: createWorkspace
+      summary: Create a workspace (admin)
+      description: Names use lowercase letters, digits and '-', up to 64 characters.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkspace'
+            example:
+              name: dev
+      responses:
+        '201':
+          description: Workspace created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/workspaces/{ws}:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+    delete:
+      tags: [Workspaces]
+      operationId: deleteWorkspace
+      summary: Delete a workspace (admin)
+      description: |
+        The default workspace cannot be deleted. Any other workspace must be empty, or pass force=true
+        to delete it with its items.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/Force'
+      responses:
+        '204':
+          description: Workspace deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/workspaces/{ws}/items:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+    get:
+      tags: [Items]
+      operationId: listItems
+      summary: Query items
+      description: |
+        Returns the items of a workspace that match the filters. Tags are AND. With no filter you get every item.
+        Values are returned unless mask=true (sensitive values are then masked).
+        Run-only tokens get 403: they cannot read values. Use POST /api/v1/env with purpose run instead.
+        Each call is audited as one read event.
+      parameters:
+        - $ref: '#/components/parameters/Tag'
+        - $ref: '#/components/parameters/TypeFilter'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Mask'
+      responses:
+        '200':
+          description: Matching items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemList'
+              example:
+                workspace: dev
+                count: 1
+                items:
+                  - key: DB_PASSWORD
+                    value: s3cr3t-value
+                    type: secret
+                    sensitive: true
+                    tags: [backend, prod]
+                    description: Main Postgres
+                    expires_at: null
+                    version: 3
+                    created_at: '2026-11-01T09:00:00Z'
+                    updated_at: '2026-11-25T10:00:00Z'
+                    updated_by: admin
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/workspaces/{ws}/items/{key}:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/ItemKey'
+    get:
+      tags: [Items]
+      operationId: getItem
+      summary: Get one item
+      description: |
+        Returns one item with its value. mask=true returns the masked value. reveal=true returns the clear value
+        and is audited as a reveal event. mask and reveal cannot be combined.
+        Run-only tokens get 403.
+      parameters:
+        - $ref: '#/components/parameters/Mask'
+        - $ref: '#/components/parameters/Reveal'
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+    put:
+      tags: [Items]
+      operationId: putItem
+      summary: Create or update an item
+      description: |
+        Creates the item (201) or updates it (200). Every change adds one version; the last 10 are kept.
+        Sensitive defaults to true and type defaults to secret when omitted.
+        Requires write access to the workspace.
+        A value over 1 MiB gives 400. The status 413 applies only when the whole request body is over
+        the 8 MiB body cap.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/Mask'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PutItem'
+            example:
+              value: s3cr3t-value
+              type: secret
+              sensitive: true
+              tags: [backend, prod]
+              description: Main Postgres
+              expires_at: null
+      responses:
+        '200':
+          description: Item updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '201':
+          description: Item created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [Items]
+      operationId: deleteItem
+      summary: Delete an item
+      description: Requires write access to the workspace.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      responses:
+        '204':
+          description: Item deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/workspaces/{ws}/items/{key}/versions:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/ItemKey'
+    get:
+      tags: [Items]
+      operationId: getItemVersions
+      summary: Version history of an item
+      description: Newest first, current version included. Values are returned unless mask=true. Run-only tokens get 403.
+      parameters:
+        - $ref: '#/components/parameters/Mask'
+      responses:
+        '200':
+          description: Version history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Versions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/workspaces/{ws}/items/{key}/rollback:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/ItemKey'
+    post:
+      tags: [Items]
+      operationId: rollbackItem
+      summary: Restore an earlier version
+      description: Rollback creates a new version with the old value. Requires write access.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/Mask'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rollback'
+            example:
+              version: 2
+      responses:
+        '200':
+          description: The new current version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/workspaces/{ws}/import:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+    post:
+      tags: [Import and export]
+      operationId: importItems
+      summary: Import a .env or JSON file
+      description: |
+        Imports items into the workspace. Requires write access.
+
+        The body is raw: a .env file (text/plain) or JSON (application/json). The body may be at most 16 MiB
+        (413 above that). A UTF-16 body with a byte order mark (as written by PowerShell 5.1) is converted first.
+
+        The format is detected when the format parameter is absent: JSON when the first non-blank byte is { or [.
+        JSON takes one of three shapes: a flat object of KEY to string value; an array of items in the item format
+        (see ImportItem); or an export document with items (the shape of GET export with format json).
+        Items keep their type, sensitive flag, tags, description and expires_at. Flat and .env entries become
+        secrets with sensitive true. Every tag parameter is added to every item.
+
+        Everything is validated before anything is written. One invalid entry answers 400 and writes nothing;
+        the message names keys or line numbers, never values. A valid import is all or nothing.
+        Empty values are left out and listed in warnings.
+
+        Existing keys are skipped unless overwrite=true. Overwrite stores a new version, except:
+        an item whose type would change is skipped (listed in warnings), and an item with the same value and
+        metadata is left alone (listed in unchanged). An overwrite from a flat or .env entry keeps the tags,
+        description, expiry and sensitive flag of the existing secret. A repeated key in the input: the last one wins.
+        A masked item (masked true) in the input is refused: export it again without masking.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/Overwrite'
+        - $ref: '#/components/parameters/ImportTag'
+        - name: format
+          in: query
+          required: false
+          description: Format of the body. Absent means detect (see above).
+          schema:
+            type: string
+            enum: [env, json]
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+            example: "DB_HOST=db.internal\nDB_PASSWORD=s3cr3t-value\n"
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/ImportFlatObject'
+                - $ref: '#/components/schemas/ImportItemList'
+                - $ref: '#/components/schemas/ImportDocument'
+            examples:
+              flat:
+                summary: Flat object
+                value:
+                  DB_HOST: db.internal
+                  DB_PASSWORD: s3cr3t-value
+              items:
+                summary: Item format
+                value:
+                  - key: LOG_LEVEL
+                    value: debug
+                    sensitive: false
+                    tags: [backend]
+      responses:
+        '200':
+          description: Import finished.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+              example:
+                workspace: dev
+                imported: [DB_HOST]
+                updated: [DB_PASSWORD]
+                skipped: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/workspaces/{ws}/export:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+    get:
+      tags: [Import and export]
+      operationId: exportItems
+      summary: Export items in clear text
+      description: |
+        Exports the matching items as .env or JSON. The output is clear text, so the CLI and the UI ask for confirmation first.
+        Run-only tokens get 403.
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: Output format. Defaults to env.
+          schema:
+            type: string
+            enum: [env, json]
+            default: env
+        - $ref: '#/components/parameters/Tag'
+        - $ref: '#/components/parameters/TypeFilter'
+      responses:
+        '200':
+          description: |
+            The export file. Content-Disposition is attachment with filename envpin-{ws}.env or envpin-{ws}.json.
+            env: text/plain; charset=utf-8, secrets only (notes are left out, with a comment line saying how many).
+            json: application/json, the item list document with real values.
+          headers:
+            Content-Disposition:
+              description: 'attachment; filename="envpin-{ws}.{format}"'
+              schema:
+                type: string
+          content:
+            text/plain:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/env:
+    post:
+      tags: [Env]
+      operationId: env
+      summary: Secrets for load or run
+      description: |
+        Returns the secrets of a workspace for the shell hook (purpose load, shell bash, zsh or powershell)
+        or for a child process (purpose run, shell json).
+
+        Only items of type secret are returned. Expired items are listed in skipped and are not exported.
+        Run-only tokens may only use purpose run with shell json. This is the run flow: values go to the
+        child process, never to a display. Any other call from a run-only token gets 403.
+        Purpose run needs run access to the workspace. Purpose load needs read access.
+        An empty workspace means default.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnvRequest'
+            examples:
+              load:
+                summary: Shell code for load
+                value:
+                  workspace: dev
+                  tags: [backend]
+                  shell: bash
+              run:
+                summary: JSON for ep run (run-only token)
+                value:
+                  workspace: dev
+                  tags: [backend]
+                  shell: json
+                  purpose: run
+      responses:
+        '200':
+          description: The secrets. Use script for bash, zsh and powershell, vars for json.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvResponse'
+              examples:
+                load:
+                  summary: Shell code
+                  value:
+                    workspace: dev
+                    count: 1
+                    keys: [DB_PASSWORD]
+                    script: "export DB_PASSWORD='s3cr3t-value'\n"
+                run:
+                  summary: JSON vars
+                  value:
+                    workspace: dev
+                    count: 1
+                    keys: [DB_PASSWORD]
+                    vars:
+                      - key: DB_PASSWORD
+                        value: s3cr3t-value
+                        sensitive: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: List users (admin)
+      description: Password hashes are never returned. has_password shows whether a password is set.
+      responses:
+        '200':
+          description: All users.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Create a user (admin)
+      description: The password is optional. Users without a password can only use tokens (for example, AI agents).
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUser'
+            example:
+              name: ai-agent
+              role: user
+      responses:
+        '201':
+          description: User created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    delete:
+      tags: [Users]
+      operationId: deleteUser
+      summary: Delete a user (admin)
+      description: Deletes the user and all their tokens. You cannot delete yourself or the last administrator.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      responses:
+        '204':
+          description: User deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/users/{id}/password:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    post:
+      tags: [Users]
+      operationId: setUserPassword
+      summary: Reset a user's password (admin)
+      description: Ends all web sessions of that user.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPassword'
+            example:
+              password: s3cr3t-value
+      responses:
+        '204':
+          description: Password set.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/users/{id}/grants:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Users]
+      operationId: listUserGrants
+      summary: List a user's workspace grants (admin)
+      responses:
+        '200':
+          description: Map of workspace name to access level.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grants'
+              example:
+                dev: read-write
+                prod: read
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [Users]
+      operationId: grantWorkspace
+      summary: Grant a workspace to a user (admin)
+      description: Adds or changes a grant. Returns the updated user.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Grant'
+            example:
+              workspace: dev
+              access: read-write
+      responses:
+        '200':
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/users/{id}/grants/{ws}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/GrantWorkspace'
+    delete:
+      tags: [Users]
+      operationId: revokeGrant
+      summary: Revoke a workspace grant (admin)
+      description: Returns the updated user.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      responses:
+        '200':
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/tokens:
+    get:
+      tags: [Tokens]
+      operationId: listTokens
+      summary: List tokens
+      description: Admins see all tokens. Other users see their own. Narrowed tokens get 403.
+      responses:
+        '200':
+          description: Token metadata. The plain token is never returned here.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [Tokens]
+      operationId: createToken
+      summary: Create a token
+      description: |
+        Returns the plain token once, in the token field. It cannot be shown again.
+        ttl is a Go duration such as 24h. An empty ttl uses the default (24h for run-only tokens).
+        ttl 0 means no expiry. Non-admins can only create tokens for themselves, and only for workspaces they are granted.
+        Narrowed tokens cannot create tokens.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateToken'
+            example:
+              workspaces: [dev]
+              run_only: true
+              ttl: 24h
+              label: claude-code laptop
+      responses:
+        '201':
+          description: Token created. The token field holds the plain token (epk_...).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedToken'
+              example:
+                id: tok_example
+                user_id: usr_example
+                user: ai-agent
+                label: claude-code laptop
+                workspaces: [dev]
+                read_only: false
+                run_only: true
+                expires_at: '2026-11-26T10:00:00Z'
+                created_at: '2026-11-25T10:00:00Z'
+                last_used_at: null
+                token: epk_...
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/tokens/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TokenId'
+    delete:
+      tags: [Tokens]
+      operationId: revokeToken
+      summary: Revoke a token
+      description: Admins can revoke any token. Other users can revoke their own. Takes effect on the next request.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      responses:
+        '204':
+          description: Token revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/settings:
+    get:
+      tags: [Settings]
+      operationId: getSettings
+      summary: Read settings (admin)
+      responses:
+        '200':
+          description: Current settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+    put:
+      tags: [Settings]
+      operationId: putSettings
+      summary: Change settings (admin)
+      description: |
+        An empty field keeps its current value. ui_idle_timeout must be between 1m and 24h.
+        clipboard_clear must be between 1s and 10m.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+            example:
+              ui_idle_timeout: 30m
+              clipboard_clear: 20s
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/server:
+    get:
+      tags: [Settings]
+      operationId: getServerInfo
+      summary: Server information (admin)
+      description: Read-only information for the web UI settings page.
+      responses:
+        '200':
+          description: Server information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/audit:
+    get:
+      tags: [Audit]
+      operationId: listAudit
+      summary: Query the audit log (admin)
+      description: |
+        Returns audit events, newest first. Events never contain values or tokens.
+        Filters combine with AND. since and until take an RFC 3339 time or a YYYY-MM-DD date (UTC);
+        a bare until date includes the whole day. until before since is 400.
+        action may end in * to match a prefix (for example env.*).
+        limit defaults to 200 and is clamped to at most 1000 (a larger value is not an error).
+        A limit below 1 is 400.
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+          description: RFC 3339 time or YYYY-MM-DD.
+        - name: until
+          in: query
+          required: false
+          schema:
+            type: string
+          description: RFC 3339 time or YYYY-MM-DD.
+        - name: user
+          in: query
+          required: false
+          schema:
+            type: string
+          description: User name.
+        - name: token
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Token ID or label.
+        - name: workspace
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+          description: For example read, write, reveal, env.run, login. A trailing * matches a prefix.
+        - name: result
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ok, denied, error]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 200
+          description: Maximum events returned. Values above 1000 are clamped to 1000.
+      responses:
+        '200':
+          description: Matching audit events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditList'
+              example:
+                count: 1
+                events:
+                  - id: evt_example
+                    time: '2026-11-25T10:00:00Z'
+                    user: ai-agent
+                    token_id: tok_example
+                    token_label: claude-code laptop
+                    ip: 127.0.0.1
+                    workspace: dev
+                    key: DB_PASSWORD
+                    action: env.run
+                    result: ok
+                    detail: count=1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/backup:
+    post:
+      tags: [Backup]
+      operationId: createBackup
+      summary: Create an encrypted backup (admin)
+      description: |
+        Returns the whole data set as one encrypted file (application/octet-stream, Content-Disposition attachment,
+        filename envpin-backup-{timestamp}.etb). The file is sealed with the passphrase from the request body
+        (Argon2id and AES-256-GCM).
+        The passphrase is 8 to 1024 characters, with no leading or trailing space and no control characters.
+        Keep the passphrase safe: without it the backup cannot be restored.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Backup'
+            example:
+              passphrase: s3cr3t-value
+      responses:
+        '200':
+          description: The encrypted backup file.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /api/v1/restore:
+    post:
+      tags: [Backup]
+      operationId: restoreBackup
+      summary: Restore an encrypted backup (admin)
+      description: |
+        Replaces ALL data (workspaces, items and their history, users, tokens, settings and the audit log)
+        with the contents of the backup. The CLI and the UI ask for confirmation first.
+        Send the backup file as the raw request body (application/octet-stream, not multipart). The passphrase
+        goes in the X-Backup-Passphrase header.
+        All web sessions are cleared. Your own token works after the restore only if it also exists in the backup.
+        The body may be at most 64 MiB (413 above that). The decompressed backup may be at most 1 GiB.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+          csrfToken: []
+      parameters:
+        - name: X-Backup-Passphrase
+          in: header
+          required: true
+          description: Passphrase that was used to create the backup.
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 1024
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: Backup restored.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /mcp:
+    post:
+      tags: [MCP]
+      operationId: mcpRpc
+      summary: MCP endpoint (JSON-RPC 2.0, Streamable HTTP)
+      description: |
+        Model Context Protocol endpoint for AI agents. The tools are listed in SPEC section 8.
+        Only available when mcp.enabled is true; otherwise /mcp answers 404 not_found.
+
+        Send exactly one JSON-RPC 2.0 message per request. Supported methods: initialize, ping,
+        tools/list and tools/call. A request (with an id) gets one application/json response with status 200;
+        failures inside the call are JSON-RPC error objects. A notification (no id) or a client response gets
+        202 with no body. Batches (JSON arrays) are refused with 400. There is no SSE stream and no session.
+
+        Auth is a Bearer token only. The web session cookie is not accepted. If an Origin header is present,
+        it must match the request Host, otherwise 403. Errors on this path use the JSON-RPC error shape, not
+        the REST error shape. GET and DELETE are not handled: they get 405 with Allow: POST.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JsonRpcRequest'
+            example:
+              jsonrpc: '2.0'
+              id: 1
+              method: tools/list
+      responses:
+        '200':
+          description: JSON-RPC response. Carries either result or error.
+          headers:
+            X-Envpin-Version:
+              description: Server version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+              example:
+                jsonrpc: '2.0'
+                id: 1
+                result:
+                  tools: []
+        '202':
+          description: Notification or client response accepted. No body.
+        '400':
+          description: |
+            Invalid JSON-RPC (parse error -32700, invalid request -32600), a batch, or an unreadable body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+              example:
+                jsonrpc: '2.0'
+                id: null
+                error:
+                  code: -32700
+                  message: 'parse error: body is not valid JSON'
+        '401':
+          description: Missing, invalid, expired or revoked Bearer token (error code -32001).
+          headers:
+            WWW-Authenticate:
+              description: Always Bearer realm="envpin".
+              schema:
+                type: string
+                example: Bearer realm="envpin"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+              example:
+                jsonrpc: '2.0'
+                id: null
+                error:
+                  code: -32001
+                  message: missing, invalid, expired or revoked Bearer token
+        '403':
+          description: The Origin header does not match the request Host (error code -32600).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+        '404':
+          description: MCP is disabled (mcp.enabled is false). Body is the REST not_found error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '405':
+          description: Method is not POST (GET and DELETE are refused). Allow is POST.
+          headers:
+            Allow:
+              description: Always POST.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+        '413':
+          description: Request body over 1 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+        '429':
+          description: Too many failed authentication attempts from this IP (error code -32002).
+          headers:
+            Retry-After:
+              description: Always 60 (seconds).
+              schema:
+                type: string
+                example: '60'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+        '500':
+          description: Internal error (error code -32603).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonRpcResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: 'epk_ token'
+      description: |
+        Send Authorization: Bearer epk_... Tokens are created with POST /api/v1/tokens and shown once.
+        Run-only tokens get 403 from every endpoint that returns values.
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: envpin_session
+      description: |
+        Web session cookie, set by POST /api/v1/auth/login (HttpOnly, SameSite=Strict).
+        POST, PUT and DELETE calls with this cookie must also send the X-CSRF-Token header.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: The csrf_token value from the login or session reply. Send it with cookie calls that change state.
+
+  parameters:
+    Workspace:
+      name: ws
+      in: path
+      required: true
+      description: Workspace name. Must exist and be visible to the caller, otherwise 404.
+      schema:
+        type: string
+        example: dev
+    ItemKey:
+      name: key
+      in: path
+      required: true
+      description: |
+        Item key, URL-escaped. For a note, the key is its title: 1 to 200 characters, no leading or trailing spaces,
+        no '/' and no control characters.
+      schema:
+        type: string
+        example: DB_PASSWORD
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: User ID or user name.
+      schema:
+        type: string
+    GrantWorkspace:
+      name: ws
+      in: path
+      required: true
+      description: Workspace name of the grant.
+      schema:
+        type: string
+    TokenId:
+      name: id
+      in: path
+      required: true
+      description: Token ID.
+      schema:
+        type: string
+    Tag:
+      name: tag
+      in: query
+      required: false
+      description: Tag filter. Repeat the parameter to require several tags (AND).
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          type: string
+    ImportTag:
+      name: tag
+      in: query
+      required: false
+      description: Tag to add to every imported item. Repeat the parameter for several tags.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          type: string
+    TypeFilter:
+      name: type
+      in: query
+      required: false
+      description: Item type. secret or note.
+      schema:
+        type: string
+        enum: [secret, note]
+    Search:
+      name: search
+      in: query
+      required: false
+      description: Matches key, tags and description. Values are never searched.
+      schema:
+        type: string
+    Mask:
+      name: mask
+      in: query
+      required: false
+      description: true returns masked values for sensitive items (first 4 characters, then ********).
+      schema:
+        type: boolean
+        default: false
+    Reveal:
+      name: reveal
+      in: query
+      required: false
+      description: true returns the clear value and audits it as a reveal event. Cannot be combined with mask.
+      schema:
+        type: boolean
+        default: false
+    Force:
+      name: force
+      in: query
+      required: false
+      description: true deletes a workspace that still has items.
+      schema:
+        type: boolean
+        default: false
+    Overwrite:
+      name: overwrite
+      in: query
+      required: false
+      description: true replaces existing keys. Without it, existing keys are skipped.
+      schema:
+        type: boolean
+        default: false
+
+  responses:
+    BadRequest:
+      description: Bad request. The body or a parameter is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: bad_request
+              message: type must be "secret" or "note"
+    Unauthorized:
+      description: Missing, invalid, expired or revoked credentials.
+      headers:
+        WWW-Authenticate:
+          description: Bearer realm="envpin". Sent on every 401 except a failed POST /api/v1/auth/login.
+          schema:
+            type: string
+            example: Bearer realm="envpin"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: unauthorized
+              message: missing, invalid, expired or revoked credentials
+    Forbidden:
+      description: |
+        Forbidden. The caller lacks the permission. Run-only tokens get this from every endpoint that returns values.
+        Also returned for a CSRF failure on a cookie call.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: forbidden
+              message: run-only tokens cannot read values
+    NotFound:
+      description: Not found. A workspace the caller cannot see is also reported as not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: not_found
+              message: workspace not found
+    Conflict:
+      description: Conflict. For example, the name is taken, the workspace is not empty, or the last administrator would be removed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: conflict
+              message: the last administrator cannot be deleted
+    TooLarge:
+      description: Request body too large.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: too_large
+              message: request body too large
+    RateLimited:
+      description: Too many failed authentication attempts from this IP (10 per minute). Retry after 60 seconds.
+      headers:
+        Retry-After:
+          description: Always 60 (seconds).
+          schema:
+            type: string
+            example: '60'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: rate_limited
+              message: too many failed authentication attempts; try again in a minute
+    Internal:
+      description: Internal server error. The message is generic; details go to the server log only.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: internal
+              message: internal server error
+
+  schemas:
+    JsonRpcRequest:
+      type: object
+      description: One JSON-RPC 2.0 message. Omit id for a notification.
+      required: [jsonrpc, method]
+      properties:
+        jsonrpc:
+          type: string
+          enum: ['2.0']
+        id:
+          description: String or number.
+          oneOf:
+            - type: string
+            - type: number
+        method:
+          type: string
+          description: initialize, ping, tools/list or tools/call.
+        params:
+          type: object
+          additionalProperties: true
+    JsonRpcResponse:
+      type: object
+      required: [jsonrpc, id]
+      properties:
+        jsonrpc:
+          type: string
+          enum: ['2.0']
+        id:
+          description: Echoes the request id (string or number). null when the request could not be parsed.
+        result:
+          type: object
+          additionalProperties: true
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: integer
+            message:
+              type: string
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+    ErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [bad_request, unauthorized, forbidden, not_found, method_not_allowed, conflict, too_large, rate_limited, internal]
+        message:
+          type: string
+          description: Safe to show. Never contains a value.
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    Version:
+      type: object
+      required: [server, api, min_cli, tls]
+      properties:
+        server:
+          type: string
+          example: 1.0.0
+        api:
+          type: string
+          example: v1
+        min_cli:
+          type: string
+          example: 1.0.0
+        tls:
+          type: boolean
+          description: true when the server uses TLS.
+
+    Ping:
+      type: object
+      required: [status, user, role, server_time, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        user:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+        token_label:
+          type: string
+          description: Present when the caller uses a token.
+        read_only:
+          type: boolean
+          description: Present (true) when the token is read-only.
+        run_only:
+          type: boolean
+          description: Present (true) when the token is run-only.
+        server_time:
+          type: string
+          format: date-time
+        version:
+          type: string
+
+    Workspace:
+      type: object
+      required: [name, item_count, access, created_at]
+      properties:
+        name:
+          type: string
+          example: dev
+        item_count:
+          type: integer
+        access:
+          type: string
+          enum: [read, read-write, run]
+          description: Effective access for the caller. run means a run-only token.
+        created_at:
+          type: string
+          format: date-time
+
+    WorkspaceList:
+      type: object
+      required: [workspaces]
+      properties:
+        workspaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workspace'
+
+    CreateWorkspace:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          example: dev
+
+    Item:
+      type: object
+      description: |
+        One key-value record. value is masked only when the request uses mask=true and the item is sensitive.
+        Notes use type note; their value is Markdown text.
+      required: [key, value, type, sensitive, tags, expires_at, version, created_at, updated_at]
+      properties:
+        key:
+          type: string
+          example: DB_PASSWORD
+        value:
+          type: string
+          example: s3cr3t-value
+        type:
+          type: string
+          enum: [secret, note]
+        sensitive:
+          type: boolean
+          description: Default true. false means a clear-text config value such as LOG_LEVEL.
+        tags:
+          type: array
+          items:
+            type: string
+          description: Always present. May be empty.
+        description:
+          type: string
+          description: Omitted when empty.
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        expired:
+          type: boolean
+          description: Present (true) when expires_at has passed.
+        masked:
+          type: boolean
+          description: Present (true) when the value was masked by the request.
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+          description: User name. Omitted when empty.
+
+    ItemList:
+      type: object
+      required: [workspace, count, items]
+      properties:
+        workspace:
+          type: string
+        count:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+
+    PutItem:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: string
+          description: Secret value or note text. Up to 1 MB. A secret value may not contain a NUL byte (400).
+        type:
+          type: string
+          enum: [secret, note]
+          default: secret
+        sensitive:
+          type: boolean
+          default: true
+        tags:
+          type: array
+          items:
+            type: string
+          description: Lowercase letters, digits, '-' and '_'. Up to 20 per item.
+        description:
+          type: string
+          maxLength: 500
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    Versions:
+      type: object
+      required: [workspace, key, versions]
+      properties:
+        workspace:
+          type: string
+        key:
+          type: string
+        versions:
+          type: array
+          description: Newest first.
+          items:
+            $ref: '#/components/schemas/Item'
+
+    Rollback:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+
+    EnvRequest:
+      type: object
+      required: [shell]
+      properties:
+        workspace:
+          type: string
+          default: default
+          description: Empty means default.
+        tags:
+          type: array
+          items:
+            type: string
+        shell:
+          type: string
+          enum: [bash, zsh, powershell, json]
+        purpose:
+          type: string
+          enum: [load, run]
+          default: load
+          description: load gives shell code for the hook. run gives values for one child process; run-only tokens must use it with shell json.
+
+    EnvVar:
+      type: object
+      required: [key, value, sensitive]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+        sensitive:
+          type: boolean
+
+    EnvResponse:
+      type: object
+      required: [workspace, count, keys]
+      properties:
+        workspace:
+          type: string
+        count:
+          type: integer
+        keys:
+          type: array
+          items:
+            type: string
+        skipped:
+          type: array
+          description: Keys skipped with a warning, because they are expired or their value holds a NUL byte (not exportable to a process environment).
+          items:
+            type: string
+        script:
+          type: string
+          description: Shell code for bash, zsh or powershell.
+        vars:
+          type: array
+          description: Only for shell json.
+          items:
+            $ref: '#/components/schemas/EnvVar'
+
+    Grants:
+      type: object
+      description: Map of workspace name to access level.
+      additionalProperties:
+        type: string
+        enum: [read, read-write]
+
+    User:
+      type: object
+      required: [id, name, role, grants, has_password, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          example: ai-agent
+        role:
+          type: string
+          enum: [admin, user]
+        grants:
+          $ref: '#/components/schemas/Grants'
+        has_password:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    UserList:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+
+    CreateUser:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Lowercase letters, digits, '.', '_' and '-'. Up to 64 characters.
+        password:
+          type: string
+          description: Optional. Needed for web login.
+        role:
+          type: string
+          enum: [user, admin]
+          default: user
+
+    SetPassword:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+
+    Grant:
+      type: object
+      required: [workspace, access]
+      properties:
+        workspace:
+          type: string
+        access:
+          type: string
+          enum: [read, read-write]
+
+    Token:
+      type: object
+      required: [id, user_id, user, label, workspaces, read_only, run_only, expires_at, created_at, last_used_at]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        user:
+          type: string
+        label:
+          type: string
+        workspaces:
+          type: array
+          description: Narrowed workspace list. Empty means all the user's workspaces.
+          items:
+            type: string
+        read_only:
+          type: boolean
+        run_only:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    TokenList:
+      type: object
+      required: [tokens]
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/Token'
+
+    CreateToken:
+      type: object
+      properties:
+        user:
+          type: string
+          description: User name or ID. Defaults to the caller. Only admins can name another user.
+        workspaces:
+          type: array
+          items:
+            type: string
+        read_only:
+          type: boolean
+          default: false
+        run_only:
+          type: boolean
+          default: false
+        ttl:
+          type: string
+          example: 24h
+          description: Go duration such as 24h. Empty means the default. 0 means no expiry.
+        label:
+          type: string
+          maxLength: 100
+
+    CreatedToken:
+      allOf:
+        - $ref: '#/components/schemas/Token'
+        - type: object
+          required: [token]
+          properties:
+            token:
+              type: string
+              description: The plain token. Shown only once.
+              example: epk_...
+
+    Login:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    SessionInfo:
+      type: object
+      required: [user, csrf_token, idle_timeout]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        csrf_token:
+          type: string
+          description: Send in X-CSRF-Token on state-changing cookie calls.
+        idle_timeout:
+          type: string
+          example: 15m
+
+    Settings:
+      type: object
+      properties:
+        ui_idle_timeout:
+          type: string
+          example: 15m
+          description: Web session idle timeout. Between 1m and 24h.
+        clipboard_clear:
+          type: string
+          example: 20s
+          description: Clipboard clear delay. Between 1s and 10m.
+
+    ServerInfo:
+      type: object
+      required: [version, address, tls, allowed_cidrs, unlock_mode, data_dir, mcp_enabled, mcp_allow_run, audit_retention_days]
+      properties:
+        version:
+          type: string
+        address:
+          type: string
+          example: 127.0.0.1:7700
+        tls:
+          type: boolean
+        allowed_cidrs:
+          type: array
+          items:
+            type: string
+        unlock_mode:
+          type: string
+          example: keyfile
+        data_dir:
+          type: string
+        mcp_enabled:
+          type: boolean
+        mcp_allow_run:
+          type: boolean
+        audit_retention_days:
+          type: integer
+
+    ImportFlatObject:
+      type: object
+      description: Flat object. Every value must be a string. Each entry becomes a secret with sensitive true.
+      additionalProperties:
+        type: string
+
+    ImportItem:
+      type: object
+      description: |
+        One item in the item format. Server-managed fields (version, created_at, updated_at, updated_by, expired)
+        are accepted and ignored. A masked item (masked true) is refused.
+      required: [key, value]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+        type:
+          type: string
+          enum: [secret, note]
+          default: secret
+        sensitive:
+          type: boolean
+          default: true
+        tags:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        masked:
+          type: boolean
+          description: Must not be true for an import.
+
+    ImportItemList:
+      type: array
+      items:
+        $ref: '#/components/schemas/ImportItem'
+
+    ImportDocument:
+      type: object
+      description: Export document with items. workspace and count are informational and ignored on import.
+      required: [items]
+      properties:
+        workspace:
+          type: string
+        count:
+          type: integer
+        items:
+          $ref: '#/components/schemas/ImportItemList'
+
+    ImportResult:
+      type: object
+      required: [workspace, imported, updated, skipped]
+      properties:
+        workspace:
+          type: string
+        imported:
+          type: array
+          description: New keys.
+          items:
+            type: string
+        updated:
+          type: array
+          description: Existing keys changed by overwrite (a new version each).
+          items:
+            type: string
+        skipped:
+          type: array
+          description: Existing keys left alone because overwrite is off, or whose type would change.
+          items:
+            type: string
+        unchanged:
+          type: array
+          description: Keys that already hold the same value and metadata. Omitted when empty.
+          items:
+            type: string
+        warnings:
+          type: array
+          description: Entries left out, with a key and a reason. Never values. Omitted when empty.
+          items:
+            type: string
+
+    AuditEvent:
+      type: object
+      description: One audit entry. Never contains values.
+      required: [id, time, user, ip, action, result]
+      properties:
+        id:
+          type: string
+        time:
+          type: string
+          format: date-time
+        user:
+          type: string
+        token_id:
+          type: string
+        token_label:
+          type: string
+        ip:
+          type: string
+        workspace:
+          type: string
+        key:
+          type: string
+        action:
+          type: string
+        result:
+          type: string
+          enum: [ok, denied, error]
+        detail:
+          type: string
+
+    AuditList:
+      type: object
+      required: [count, events]
+      properties:
+        count:
+          type: integer
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+
+    Backup:
+      type: object
+      required: [passphrase]
+      properties:
+        passphrase:
+          type: string
+          minLength: 8
+          maxLength: 1024
+          description: 8 to 1024 characters, no leading or trailing space, no control characters.

@@ -1,0 +1,122 @@
+name: Bug report
+description: Something does not work the way the docs or the spec say it should
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a bug.
+
+        **Never paste real passwords, tokens or secret values here.** Replace them with
+        `s3cr3t-value` or `epk_...` before you post.
+
+        If the problem is a security issue, do not use this form. Report it privately
+        (see the security link on the issue chooser).
+
+  - type: input
+    id: version
+    attributes:
+      label: ep version
+      description: "Output of `ep show version`. If the server is not running, use the first line that starts with `Client:`."
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: arch
+    attributes:
+      label: Architecture and OS version
+      description: "For example: linux/amd64 Ubuntu 24.04, darwin/arm64 macOS 15, windows/amd64 Windows 11"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install envpin?
+      options:
+        - install.sh (curl one-liner)
+        - install.ps1 (irm one-liner)
+        - Manual download from GitHub Releases
+        - go install
+        - Built from source
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - CLI
+        - Server
+        - Web UI
+        - REST API
+        - MCP endpoint / AI agents
+        - Shell hook (load, unload, security)
+        - Install script
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the exact error message, if there is one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran, in order. Use a test workspace if you can.
+      placeholder: |
+        1. ep workspace new test
+        2. ep -w test secrets set EXAMPLE s3cr3t-value
+        3. ...
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Relevant output or logs
+      description: "Remove or replace every secret before you paste. Server logs are under your service manager (see docs/install.md)."
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I removed passwords, tokens and secret values from this report.
+          required: true
+        - label: I searched the existing issues first.
+          required: true
+        - label: This is not a security vulnerability. Security reports go through SECURITY.md.
+          required: true

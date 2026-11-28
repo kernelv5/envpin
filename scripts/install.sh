@@ -1,0 +1,211 @@
+#!/bin/sh
+# envpin installer for Linux and macOS.
+#
+#   curl -fsSL https://raw.githubusercontent.com/kernelv5/envpin/main/scripts/install.sh | sh
+#
+# Environment variables (all optional):
+#   ENVPIN_VERSION        release to install, e.g. 1.0.0 or v1.0.0 (default: latest)
+#   ENVPIN_INSTALL_DIR    where to put the binary (default: $HOME/.local/bin)
+#
+# Test-only overrides (used by scripts/test-install.sh):
+#   ENVPIN_DOWNLOAD_BASE  download base URL; files are fetched from <base>/<tag>/<file>
+#                          (default: https://github.com/kernelv5/envpin/releases/download)
+#   ENVPIN_API_URL        URL that returns the latest release JSON (default: GitHub API)
+#
+# The archive is checked against the release SHA-256 checksums before anything is
+# installed. If cosign is on PATH, the checksums file is verified with cosign first.
+# Any failure stops the script with a non-zero exit and leaves no binary behind.
+set -eu
+
+REPO="kernelv5/envpin"
+API_URL=${ENVPIN_API_URL:-https://api.github.com/repos/${REPO}/releases/latest}
+DEFAULT_DOWNLOAD_BASE="https://github.com/${REPO}/releases/download"
+OIDC_ISSUER="https://token.actions.githubusercontent.com"
+
+die() {
+  printf 'install.sh: error: %s\n' "$*" >&2
+  exit 1
+}
+
+info() {
+  printf '%s\n' "$*"
+}
+
+# fetch URL DEST: download URL to the file DEST. HTTP errors fail the script.
+# Real downloads are HTTPS only (no downgrade on redirect). Plain HTTP is accepted only
+# when a test override (ENVPIN_DOWNLOAD_BASE / ENVPIN_API_URL) is set.
+fetch() {
+  case "$1" in
+    https://*)
+      if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --proto '=https' --tlsv1.2 -o "$2" "$1" || die "download failed: $1"
+      else
+        wget -q --https-only -O "$2" "$1" || die "download failed: $1"
+      fi
+      ;;
+    http://*)
+      if [ -z "${ENVPIN_DOWNLOAD_BASE:-}${ENVPIN_API_URL:-}" ]; then
+        die "refusing a non-HTTPS download: $1"
+      fi
+      if command -v curl >/dev/null 2>&1; then
+        curl -fsSL -o "$2" "$1" || die "download failed: $1"
+      else
+        wget -q -O "$2" "$1" || die "download failed: $1"
+      fi
+      ;;
+    *)
+      die "refusing an unsupported URL: $1"
+      ;;
+  esac
+}
+
+# sha256 FILE: print the SHA-256 hex digest of FILE (tool chosen in main).
+sha256() {
+  if [ "$SHA_TOOL" = "sha256sum" ]; then
+    sha256sum "$1" | awk '{ print $1 }'
+  else
+    shasum -a 256 "$1" | awk '{ print $1 }'
+  fi
+}
+
+main() {
+  case "$(uname -s)" in
+    Linux) OS=linux ;;
+    Darwin) OS=darwin ;;
+    *) die "unsupported operating system: $(uname -s). On Windows, use scripts/install.ps1." ;;
+  esac
+
+  case "$(uname -m)" in
+    x86_64 | amd64) ARCH=amd64 ;;
+    aarch64 | arm64) ARCH=arm64 ;;
+    *) die "unsupported architecture: $(uname -m). envpin ships amd64 and arm64 builds." ;;
+  esac
+
+  if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+    die "need curl or wget to download envpin"
+  fi
+  command -v tar >/dev/null 2>&1 || die "required command not found: tar"
+
+  if command -v sha256sum >/dev/null 2>&1; then
+    SHA_TOOL=sha256sum
+  elif command -v shasum >/dev/null 2>&1; then
+    SHA_TOOL=shasum
+  else
+    die "need sha256sum or shasum to verify the download; nothing was installed"
+  fi
+
+  # The temp dir is removed on every exit path: normal exit, errors, HUP/INT/TERM.
+  tmp=""
+  trap '[ -n "$tmp" ] && rm -rf "$tmp"' EXIT
+  trap 'exit 1' HUP INT TERM
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/envpin-install.XXXXXX") || die "could not create a temp dir"
+
+  if [ -n "${ENVPIN_VERSION:-}" ]; then
+    requested=$ENVPIN_VERSION
+  else
+    info "Looking up the latest envpin release..."
+    fetch "$API_URL" "$tmp/latest.json"
+    requested=$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tmp/latest.json" | head -n 1)
+    [ -n "$requested" ] || die "could not read tag_name from $API_URL"
+  fi
+
+  case "$requested" in
+    v*) TAG=$requested ;;
+    *) TAG=v$requested ;;
+  esac
+  VERSION=${TAG#v}
+  case "$VERSION" in
+    '' | *[!0-9A-Za-z.+-]*) die "invalid version: $requested" ;;
+  esac
+
+  base=${ENVPIN_DOWNLOAD_BASE:-$DEFAULT_DOWNLOAD_BASE}
+  base=${base%/}
+  url_base="$base/$TAG"
+  ARCHIVE="envpin_${VERSION}_${OS}_${ARCH}.tar.gz"
+  CHECKSUMS="envpin_${VERSION}_checksums.txt"
+
+  info "Downloading envpin $TAG for $OS/$ARCH..."
+  fetch "$url_base/$ARCHIVE" "$tmp/$ARCHIVE"
+  fetch "$url_base/$CHECKSUMS" "$tmp/$CHECKSUMS"
+
+  if command -v cosign >/dev/null 2>&1; then
+    info "Verifying the checksums file signature with cosign..."
+    fetch "$url_base/$CHECKSUMS.sig" "$tmp/$CHECKSUMS.sig"
+    fetch "$url_base/$CHECKSUMS.pem" "$tmp/$CHECKSUMS.pem"
+    cosign verify-blob \
+      --certificate "$tmp/$CHECKSUMS.pem" \
+      --signature "$tmp/$CHECKSUMS.sig" \
+      --certificate-identity-regexp "^https://github.com/${REPO}/\.github/workflows/.+@refs/tags/v.+$" \
+      --certificate-oidc-issuer "$OIDC_ISSUER" \
+      "$tmp/$CHECKSUMS" >/dev/null || die "cosign signature check failed for $CHECKSUMS; nothing was installed"
+  else
+    info "Note: cosign not found, skipping the signature check. The SHA-256 check still runs."
+  fi
+
+  expected=$(awk -v f="$ARCHIVE" '{ name = $2; sub(/^\*/, "", name); if (name == f) { print $1; exit } }' "$tmp/$CHECKSUMS")
+  [ -n "$expected" ] || die "no checksum for $ARCHIVE in $CHECKSUMS; nothing was installed"
+  expected=$(printf '%s' "$expected" | tr 'A-F' 'a-f')
+  case "$expected" in
+    *[!0-9a-f]*) die "malformed checksum for $ARCHIVE in $CHECKSUMS; nothing was installed" ;;
+  esac
+  [ "${#expected}" -eq 64 ] || die "malformed checksum for $ARCHIVE in $CHECKSUMS; nothing was installed"
+
+  actual=$(sha256 "$tmp/$ARCHIVE")
+  if [ "$actual" != "$expected" ]; then
+    die "SHA-256 mismatch for $ARCHIVE (expected $expected, got ${actual:-no digest}). The download may be corrupt or tampered with. Nothing was installed."
+  fi
+  info "SHA-256 checksum OK."
+
+  mkdir "$tmp/extract"
+  tar -xzf "$tmp/$ARCHIVE" -C "$tmp/extract" || die "could not extract $ARCHIVE; nothing was installed"
+  [ -f "$tmp/extract/ep" ] || die "$ARCHIVE does not contain the ep binary; nothing was installed"
+
+  dir=${ENVPIN_INSTALL_DIR:-$HOME/.local/bin}
+  case "$dir" in
+    /*) ;;
+    *) dir="$PWD/$dir" ;;
+  esac
+  mkdir -p "$dir" || die "could not create install directory: $dir"
+  cp "$tmp/extract/ep" "$dir/envpin.tmp" || die "could not copy ep to $dir"
+  chmod 755 "$dir/envpin.tmp"
+  mv -f "$dir/envpin.tmp" "$dir/ep" || die "could not replace $dir/ep"
+
+  info ""
+  info "envpin $TAG installed to $dir/ep"
+
+  case ":$PATH:" in
+    *":$dir:"*) ;;
+    *)
+      info ""
+      info "Warning: $dir is not on your PATH. Add this line to ~/.profile, ~/.bashrc or ~/.zshrc,"
+      info "then open a new terminal:"
+      # shellcheck disable=SC2016 # $PATH must stay literal in the printed line
+      printf '  export PATH="%s:$PATH"\n' "$dir"
+      ;;
+  esac
+
+  cat <<'EOF'
+
+Next steps:
+  1. Start the server and keep it running. On first start it prints the admin
+     token once; the same token is saved in the data directory (owner-only file).
+       ep server
+
+  2. In a second terminal, point the client at the server and log in:
+       ep configure
+       ep login
+
+  3. Check the connection:
+       ep ping
+
+  4. Add the shell hook to your profile, once.
+     bash (~/.bashrc):
+       eval "$(ep shell init bash)"
+     zsh (~/.zshrc):
+       eval "$(ep shell init zsh)"
+
+  Then load secrets into the current shell with: ep load --tag <tag>
+EOF
+}
+
+main "$@"

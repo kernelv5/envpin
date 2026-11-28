@@ -1,0 +1,79 @@
+# golangci-lint v2 configuration.
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  # Default set: errcheck, govet, ineffassign, staticcheck, unused.
+  default: standard
+  enable:
+    - gosec
+    - misspell
+    - unconvert
+  settings:
+    staticcheck:
+      # Default checks minus the optional style rewrites (De Morgan, tagged switch).
+      checks: ["all", "-ST*", "-QF1001", "-QF1002"]
+    errcheck:
+      exclude-functions:
+        # Best-effort cleanup on error and shutdown paths.
+        - (*os.File).Close
+        - os.Remove
+        - os.RemoveAll
+        - (io.Closer).Close
+        - (net/http.ResponseWriter).Write
+        - (*net/http.Server).Shutdown
+        # Windows handle cleanup.
+        - golang.org/x/sys/windows.CloseHandle
+        - golang.org/x/sys/windows.CloseServiceHandle
+        - (*golang.org/x/sys/windows/svc/mgr.Mgr).Disconnect
+    gosec:
+      # Global excludes. Everything else (including the file permission rules
+      # G301/G302/G306 and G103/G115) stays on and is only relaxed by path below.
+      excludes:
+        # envpin launches child processes by design (`ep run`, shell hooks,
+        # credential helpers). The command line is always built from argv, never
+        # through a shell string.
+        - G204
+        # Paths come from the data dir / CLI flags the operator controls.
+        - G304
+        # Operator-supplied listen addresses.
+        - G102
+        # G104 duplicates errcheck, which has the sensible excludes above.
+        - G104
+        # G101 is name-based (constants such as env var or file names that contain
+        # "token" or "key"); it produced only false positives here. Real secrets are
+        # never literals in this codebase.
+        - G101
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - std-error-handling
+    rules:
+      # Windows syscall wrappers need unsafe and fixed-width integer conversions.
+      - path: _windows\.go$
+        linters:
+          - gosec
+        text: "G103|G115"
+      # Tests and test helper programs write fixtures with relaxed permissions, use
+      # fixed credentials and ignore errors. Product code is still fully checked.
+      - path: _test\.go$
+        linters:
+          - errcheck
+          - gosec
+      - path: ^test/
+        linters:
+          - errcheck
+          - gosec
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

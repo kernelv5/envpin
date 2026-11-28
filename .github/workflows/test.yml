@@ -1,0 +1,97 @@
+name: test
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: go (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+      # cgo (and so the race detector) is available on the Linux and macOS runners only.
+      - name: go test -race
+        if: runner.os != 'Windows'
+        run: go test -race ./...
+
+  shell-hooks:
+    name: shell hooks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install zsh (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zsh
+
+      - name: Real-shell hook tests (bash, zsh, pwsh when present)
+        # Explicit bash: GitHub then runs 'bash --noprofile --norc -eo pipefail', so a failing
+        # 'go test' is not hidden by the pipe into tee.
+        shell: bash
+        run: |
+          bash --version | sed -n 1p
+          zsh --version
+          go test -race -count=1 -v ./test/shell/ 2>&1 | tee shell-tests.log
+          # The tests skip a shell that is missing. For bash and zsh that would hide a
+          # broken runner, so treat a skip as a failure here.
+          if grep -E 'SKIP (bash|zsh):' shell-tests.log; then
+            echo "::error::bash or zsh was not found, the shell hook tests did not run for it"
+            exit 1
+          fi
+
+  web:
+    name: web unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: node --test
+        run: node --test web/static/js/test/*.test.mjs
