@@ -92,57 +92,150 @@ Move `ep` (or `ep.exe`) to a folder on your `PATH`, for example `~/.local/bin`.
 
 ### First run
 
-Run these commands in one terminal. `ep server install` starts the server in the background
-and sets it up to start automatically, so there is no window to keep open.
+Do these steps once, in order. Each step shows the command, what you should see, and what to
+do if you see something else. On Windows use PowerShell; on Linux and macOS use the terminal.
 
-Linux or macOS:
+**Step 1. Check that `ep` is found.** Open a **new** terminal window (the installer changed
+your `PATH`, and windows that were already open do not see it). Then run:
 
 ```sh
-ep server install                              # start the server; prints the admin token
-ep configure --yes                             # point the client at the server
-ep login                                       # paste the admin token (see below)
-ep ping
-eval "$(ep shell init bash)"                   # use zsh if your shell is zsh
-ep secrets set DB_PASSWORD s3cr3t-value --tag backend
-ep load --tag backend
+ep server status
 ```
 
-Windows (PowerShell):
+You should see `The server is not installed.` at the end. If you see `ep: command not found`
+(Linux, macOS) or `The term 'ep' is not recognized` (Windows), close the window and open a new
+one. Still not found on Linux or macOS? Add `~/.local/bin` to your `PATH`, as the installer told
+you.
+
+**Step 2. Start the server.**
+
+```sh
+ep server install
+```
+
+You should see `envpin is installed and running.` and a block titled `Your admin credentials`
+with an `Admin token` (it starts with `epk_`) and a `Web UI login`. **Copy both into a password
+manager now.** You need the token in the next step. They are also saved in `admin-token.txt` in
+the data folder (`~/.envpin/data` on Linux and macOS, `%APPDATA%\envpin\data` on Windows); delete
+that file once you have saved them. Lost them? `ep server reset-admin` issues new ones.
+
+The server now starts by itself every time you sign in. You do not need to keep a window open,
+and you do not need administrator rights.
+
+**Step 3. Connect and log in.**
+
+```sh
+ep configure
+```
+
+It asks three questions:
+
+1. `Server host [127.0.0.1]:` press **Enter**.
+2. `Server port [7700]:` press **Enter**.
+3. `Token:` paste the admin token from step 2 and press **Enter**. Nothing appears while you
+   paste. That is on purpose: the token is hidden.
+
+You should see `Logged in as admin (admin) on http://127.0.0.1:7700.` If it says the token was
+rejected, paste it again, without spaces before or after it. Then check the connection:
+
+```sh
+ep ping
+```
+
+You should see `status: ok` and `token valid: yes (user admin)`.
+
+**Step 4. Store your first secret.**
+
+```sh
+ep secret set DB_PASSWORD s3cr3t-value --tag backend
+```
+
+You should see `Created secret "DB_PASSWORD" (version 1) in workspace "default".` To store a
+real secret, leave out the value (`ep secret set DB_PASSWORD --tag backend`): `ep` then asks for
+it with hidden input, so it does not end up in your shell history. Already have a `.env` file?
+`ep import .env --tag backend` stores every line of it at once.
+
+**Step 5. Set up `ep load` in your shell.** `ep load` puts secrets into the terminal you are
+working in. A program cannot change the terminal that started it, so envpin adds a small shell
+function, the *shell hook*. You add one line to your shell's startup file, once. The commands
+below create the file if it is missing and add the line only if it is not there yet, so running
+them twice is safe.
+
+Windows (PowerShell). Paste both lines:
 
 ```powershell
-ep server install                              # start the server; prints the admin token
-ep configure --yes                             # point the client at the server
-ep login                                       # paste the admin token (see below)
-ep ping
-Invoke-Expression (& ep shell init powershell | Out-String)
-ep secrets set DB_PASSWORD s3cr3t-value --tag backend
+if (-not (Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force | Out-Null }
+if (-not (Select-String -Path $PROFILE -Pattern 'ep shell init' -Quiet)) { Add-Content -Path $PROFILE -Value 'Invoke-Expression (& ep shell init powershell | Out-String)' }
+```
+
+Linux or macOS. First find out which shell you use:
+
+```sh
+echo $0
+```
+
+If it prints `zsh` or `-zsh` (the default on macOS), run:
+
+```sh
+grep -qs 'ep shell init' ~/.zshrc || echo 'eval "$(ep shell init zsh)"' >> ~/.zshrc
+```
+
+If it prints `bash` or `-bash` on Linux, run:
+
+```sh
+grep -qs 'ep shell init' ~/.bashrc || echo 'eval "$(ep shell init bash)"' >> ~/.bashrc
+```
+
+If it prints `bash` or `-bash` on macOS, run:
+
+```sh
+grep -qs 'ep shell init' ~/.bash_profile || echo 'eval "$(ep shell init bash)"' >> ~/.bash_profile
+```
+
+**Close the terminal and open a new one.** The line only takes effect in new windows.
+
+On Windows, if the new window shows a red error with `running scripts is disabled on this
+system`, PowerShell blocked your profile. Run this once, answer `Y` if asked, and open a new
+window again:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+Windows PowerShell 5.1 (the blue *Windows PowerShell*) and PowerShell 7 (*PowerShell*, `pwsh`)
+each have their own profile file. If you use both, do step 5 in each of them.
+
+**Step 6. Load your secrets.** In the new window:
+
+```sh
 ep load --tag backend
 ```
 
-That is the whole setup. Here is what each step does:
+You should see `Loaded 1 secret from workspace "default".` The secret is now set in this
+terminal, for example as `$DB_PASSWORD` (Linux, macOS) or `$env:DB_PASSWORD` (Windows). The value
+itself is never printed. Run `ep unload` to remove it again.
 
-- **The server.** `ep server install` sets the server up to start automatically (at sign-in on
-  Windows and macOS, as a user service on Linux) and starts it now. It needs no administrator
-  rights. `ep server status` shows whether it is running, `ep server stop` and `ep server start`
-  control it, and `ep server uninstall` removes the auto-start and keeps your data. To run it in
-  a terminal instead, use `ep server run`.
-- **The server address.** The server listens on `127.0.0.1`, port `7700`, by default. Only this
-  machine can reach it. Change the port in the server config file (`ep server status` shows where
-  it is) and point the client at it with `ep configure --host <host> --port <port>`.
-- **The admin token.** `ep server install` prints the admin token (`epk_...`) and the web UI
-  password. The same values are saved to `admin-token.txt` in the data folder: the lines
-  `admin_token=epk_...` and `web_password=...`. The data folder is `~/.envpin/data` on Linux and
-  macOS, and `%APPDATA%\envpin\data` on Windows. When `ep login` asks for the token, paste the
-  `epk_...` value. Save the token and the web password in a password manager, then delete the
-  file. Lost them later? `ep server reset-admin` issues new ones.
-- **The shell hook.** The `eval` (or `Invoke-Expression`) line lets `ep load` put secrets into
-  your current shell. A program cannot change its parent shell, so envpin uses a small shell
-  function. Add the same line to `~/.bashrc`, `~/.zshrc` or your PowerShell `$PROFILE` to keep it.
-- **Your first load.** `ep load --tag backend` sets `DB_PASSWORD` in this shell. It prints one
-  line, and never the value. Run `ep unload` to remove it.
+If you see ``Error: `ep load` needs the ep shell hook, and it is not active in this shell``, the line
+from step 5 did not run. Check that you opened a new window, and on Windows that there was no red
+error when it opened. Need secrets for a single command only? `ep run -- <command>` works without
+the hook.
 
-If `ep` is not found after the install, open a new terminal. On Linux and macOS, the installer
-puts the binary in `~/.local/bin`. Add that folder to your `PATH` if the installer tells you to.
+That is the whole setup.
+
+#### Good to know
+
+- **Server commands.** `ep server status` shows whether the server is running. `ep server stop`
+  and `ep server start` control it. To run it in a terminal instead, use `ep server run`.
+- **Address and port.** The server listens on `127.0.0.1`, port `7700`. Only this machine can
+  reach it. To change the port, edit the server config file (`ep server status` shows where it
+  is), then run `ep configure --host <host> --port <port>`.
+- **A server on another machine.** Skip step 2. In step 3, type that machine's address and port
+  instead of pressing Enter, and paste a token that its admin gave you.
+- **Changing the token later.** Run `ep login`.
+- **Seeing your secrets.** `ep show` lists them with values masked.
+- **Removing envpin.** `ep uninstall` removes the server's auto-start and the program and keeps
+  your data. `ep uninstall --purge` also deletes the data. `--dry-run` shows what would go.
+  Remove the line from step 5 yourself.
 
 Need another install method, or a machine-wide service? See the
 [install guide](docs/install.md).
@@ -159,13 +252,13 @@ ep workspace select staging
 ep workspace list
 
 # secrets: sensitive by default, shown masked
-ep secrets set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key"
-ep secrets set LOG_LEVEL debug --plain --tag backend   # --plain: shown in clear text
-ep secrets set DB_PASSWORD s3cr3t-value --tag backend --tag postgres
-ep secrets set API_KEY s3cr3t-value-2 --tag backend --tag stripe   # a new version
-ep secrets get API_KEY                                  # prints a masked value, e.g. s3cr********
-ep secrets history API_KEY
-ep secrets rollback API_KEY --version 2                 # needs version 2 (the set above)
+ep secret set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key"
+ep secret set LOG_LEVEL debug --plain --tag backend   # --plain: shown in clear text
+ep secret set DB_PASSWORD s3cr3t-value --tag backend --tag postgres
+ep secret set API_KEY s3cr3t-value-2 --tag backend --tag stripe   # a new version
+ep secret get API_KEY                                  # prints a masked value, e.g. s3cr********
+ep secret history API_KEY
+ep secret rollback API_KEY --version 2                 # needs version 2 (the set above)
 
 # list items (tags are AND: every --tag must be on the item)
 ep show --type secret --tag backend
@@ -282,7 +375,7 @@ is smaller to run.
 
 **Is it safe to give my AI agent a token?**
 It is safer than a `.env` file, but it is not risk-free. Use a run-only token: the agent can run
-commands with the secrets, and every read route (the web UI, the MCP tools, `secrets get`, `show`,
+commands with the secrets, and every read route (the web UI, the MCP tools, `secret get`, `show`,
 export) refuses to give it a value. The one exception is the run flow itself: `ep run` fetches the values with that token so it can hand them to the command, so a
 run-only token is a guard against accidental leaks, not a sandbox for a hostile agent. Give the token one
 workspace, a 24-hour lifetime, and a user of its own. Keep `run_with_secrets` off, or allow only the
