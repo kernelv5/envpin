@@ -229,12 +229,25 @@ Step 3. Store your first secret
 
 Step 4. Turn on "ep load" for your shell  (once)
 
-  Add one line to your profile, then open a new terminal.
-    bash (~/.bashrc):   eval "$(ep shell init bash)"
-    zsh  (~/.zshrc):    eval "$(ep shell init zsh)"
+  Find out which shell you use:
 
-  After that, this puts the secret into your current shell:
-    ep load --tag backend
+    echo $0
+
+  Then run the ONE line that matches. It adds the ep line to your shell's
+  startup file, only if it is not there yet.
+
+  zsh or -zsh (the default on macOS):
+    grep -qs 'ep shell init' ~/.zshrc || echo 'eval "$(ep shell init zsh)"' >> ~/.zshrc
+
+  bash or -bash, on Linux:
+    grep -qs 'ep shell init' ~/.bashrc || echo 'eval "$(ep shell init bash)"' >> ~/.bashrc
+
+  bash or -bash, on macOS:
+    grep -qs 'ep shell init' ~/.bash_profile || echo 'eval "$(ep shell init bash)"' >> ~/.bash_profile
+
+  Close the terminal and open a new one. Then this puts the secret into
+  your current shell:
+    ep load --tag backend      # prints: Loaded 1 secret from workspace "default".
 
 Good to know
   - Web UI:  http://127.0.0.1:7700  (user "admin" and the web password from step 1)

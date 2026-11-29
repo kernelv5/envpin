@@ -115,7 +115,9 @@ Write-Host "      msg: $((($r.Out -split "`r?`n") | ? { $_ -match 'could not ext
 $r = Run-Case @{ ENVPIN_VERSION = '1.0.9' }
 if ($r.Rc -ne 0 -and $r.Out -match 'could not extract' -and $r.Out -notmatch 'GAC') { Ok 'truncated zip with valid checksum: readable message' } else { Bad 'truncated zip message' $r.Out }
 $r = Run-Case @{ ENVPIN_VERSION = '1.0.0' }
-if ($r.Out -notmatch 'GAC|OperationStopped|Name\s+Value' -and @($r.Out -split "`r?`n" | ? { $_ -match '^\s*$' }).Count -lt 12) { Ok 'good install: no stray output' } else { Bad 'stray output' $r.Out }
+# Blank lines are counted only before the "Get started" guide, which has its own spacing.
+$beforeGuide = ($r.Out -split 'Get started')[0]
+if ($r.Out -match 'Get started' -and $r.Out -notmatch 'GAC|OperationStopped|Name\s+Value' -and @($beforeGuide -split "`r?`n" | ? { $_ -match '^\s*$' }).Count -lt 5) { Ok 'good install: no stray output' } else { Bad 'stray output' $r.Out }
 Write-Host "== relative install dirs"
 foreach ($rel in @('.\bin', 'bin', '.\sub dir\..\x', '..\up')) {
     $wd = Join-Path $work ('wd' + [Guid]::NewGuid().ToString('N').Substring(0,6)); New-Item -ItemType Directory -Path (Join-Path $wd 'deep') -Force | Out-Null

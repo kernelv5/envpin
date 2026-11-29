@@ -28,6 +28,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `ep secret`.
 - The installers' first-run steps and the README quick start now point to `ep import .env` for
   bringing in an existing `.env` file.
+- The README's first run is now a numbered step-by-step guide: each step gives the command, what
+  you should see and what to do if you see something else. Setting up the shell hook for `ep load`
+  is a paste-ready command for PowerShell, zsh and bash that creates the startup file if needed
+  and adds the line only once. The same commands are in the installers' closing steps and the
+  install guide, with the fix for PowerShell's `running scripts is disabled` error.
 
 ## [1.1.0] - 2026-11-28
 

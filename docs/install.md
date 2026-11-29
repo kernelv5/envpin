@@ -275,40 +275,64 @@ ep server run
 the terminal that started it, so envpin uses a small shell function. Add one line to your
 profile, once. Open a new terminal after you add it.
 
-Bash (`~/.bashrc`):
+The commands below create the startup file if it is missing and add the line only if it is not
+there yet, so running them twice is safe.
 
-```sh
-eval "$(ep shell init bash)"
-```
-
-On macOS, Terminal starts login shells, which read `~/.bash_profile` and not `~/.bashrc`. Put the
-line in `~/.bash_profile` there, or add `[ -f ~/.bashrc ] && . ~/.bashrc` to it.
-
-Zsh (`~/.zshrc`):
-
-```sh
-eval "$(ep shell init zsh)"
-```
-
-PowerShell (`$PROFILE`). Create the profile if it does not exist, then open it:
+**Windows (PowerShell).** Paste both lines:
 
 ```powershell
 if (-not (Test-Path $PROFILE)) { New-Item -ItemType File -Path $PROFILE -Force | Out-Null }
-notepad $PROFILE
+if (-not (Select-String -Path $PROFILE -Pattern 'ep shell init' -Quiet)) { Add-Content -Path $PROFILE -Value 'Invoke-Expression (& ep shell init powershell | Out-String)' }
 ```
 
-Add this line, save, and open a new window:
+The line it adds is:
 
 ```powershell
 Invoke-Expression (& ep shell init powershell | Out-String)
 ```
 
-If PowerShell refuses to run the profile, allow local scripts for your user:
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+Close the window and open a new one. If the new window shows a red error with `running scripts is
+disabled on this system`, PowerShell blocked your profile. Run this once, answer `Y` if asked, and
+open a new window again:
 
-The hook works in Windows PowerShell 5.1 and in PowerShell 7.
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
 
-Test it:
+The hook works in Windows PowerShell 5.1 and in PowerShell 7. Each of them has its own profile
+file, so if you use both, run the two lines in each.
+
+**Linux and macOS.** Find out which shell you use:
+
+```sh
+echo $0
+```
+
+Then run the one line that matches.
+
+zsh or `-zsh` (the default on macOS):
+
+```sh
+grep -qs 'ep shell init' ~/.zshrc || echo 'eval "$(ep shell init zsh)"' >> ~/.zshrc
+```
+
+bash or `-bash`, on Linux:
+
+```sh
+grep -qs 'ep shell init' ~/.bashrc || echo 'eval "$(ep shell init bash)"' >> ~/.bashrc
+```
+
+bash or `-bash`, on macOS. Terminal there starts login shells, which read `~/.bash_profile` and
+not `~/.bashrc`:
+
+```sh
+grep -qs 'ep shell init' ~/.bash_profile || echo 'eval "$(ep shell init bash)"' >> ~/.bash_profile
+```
+
+The line it adds is `eval "$(ep shell init bash)"` (or `zsh`). Close the terminal and open a new
+one.
+
+Test it in the new window:
 
 ```sh
 ep load --tag backend

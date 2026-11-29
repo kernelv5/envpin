@@ -226,13 +226,22 @@ Step 3. Store your first secret
 
 Step 4. Turn on "ep load" for PowerShell  (once)
 
-    notepad `$PROFILE
+  Paste these two lines. They create your PowerShell profile if it is missing
+  and add the ep line only if it is not there yet:
 
-  Add this line, save, then open a new window:
-    Invoke-Expression (& ep shell init powershell | Out-String)
+    if (-not (Test-Path `$PROFILE)) { New-Item -ItemType File -Path `$PROFILE -Force | Out-Null }
+    if (-not (Select-String -Path `$PROFILE -Pattern 'ep shell init' -Quiet)) { Add-Content -Path `$PROFILE -Value 'Invoke-Expression (& ep shell init powershell | Out-String)' }
 
-  After that, this puts the secret into your current shell:
-    ep load --tag backend
+  Close the window and open a new one. If the new window shows
+  "running scripts is disabled on this system", run this once, answer Y,
+  and open a new window again:
+    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+  Then this puts the secret into your current shell:
+    ep load --tag backend      # prints: Loaded 1 secret from workspace "default".
+
+  Windows PowerShell 5.1 and PowerShell 7 each have their own profile.
+  If you use both, do step 4 in each.
 
 Good to know
   - Web UI:  http://127.0.0.1:7700  (user "admin" and the web password from step 1)
