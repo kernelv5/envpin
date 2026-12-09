@@ -190,16 +190,49 @@ main() {
   info ""
   info "envpin $TAG installed to $dir/ep"
 
+  # Other copies of ep on the PATH would run instead of this one, or alongside it.
+  others=''
+  old_ifs=$IFS
+  IFS=:
+  for p in $PATH; do
+    [ -n "$p" ] || continue
+    [ "$p" = "$dir" ] && continue
+    if [ -x "$p/ep" ] && [ ! -d "$p/ep" ] && [ "$p/ep" != "$dir/ep" ]; then
+      case " $others " in *" $p/ep "*) ;; *) others="$others $p/ep" ;; esac
+    fi
+  done
+  IFS=$old_ifs
+
   case ":$PATH:" in
-    *":$dir:"*) ;;
-    *)
-      info ""
-      info "Warning: $dir is not on your PATH. Add this line to ~/.profile, ~/.bashrc or ~/.zshrc,"
-      info "then open a new terminal:"
-      # shellcheck disable=SC2016 # $PATH must stay literal in the printed line
-      printf '  export PATH="%s:$PATH"\n' "$dir"
-      ;;
+    *":$dir:"*) on_path=1 ;;
+    *) on_path=0 ;;
   esac
+
+  if [ "$on_path" = 0 ]; then
+    case "${SHELL:-}" in
+      */zsh) rc='~/.zshrc' ;;
+      */bash) if [ "$OS" = darwin ]; then rc='~/.bash_profile'; else rc='~/.bashrc'; fi ;;
+      *) rc='~/.profile' ;;
+    esac
+    info ""
+    info "IMPORTANT: $dir is not on your PATH, so \"ep\" will not find this copy yet."
+    info "Run this line once to fix it (it adds the folder to $rc only if it is missing),"
+    info "then open a new terminal:"
+    # shellcheck disable=SC2016 # $PATH and $HOME must stay literal in the printed line
+    printf "  grep -qs '%s' %s || echo 'export PATH=\"%s:\$PATH\"' >> %s\n" "$dir" "$rc" "$dir" "$rc"
+  fi
+
+  if [ -n "$others" ]; then
+    info ""
+    info "IMPORTANT: another copy of ep is on your PATH:"
+    for o in $others; do
+      v=$("$o" show version </dev/null 2>/dev/null | sed -n 's/^Client: *//p' | head -n 1)
+      info "  $o${v:+  ($v)}"
+    done
+    info "It can run instead of the copy just installed. Delete it, for example:"
+    for o in $others; do info "  rm \"$o\""; done
+    info "Check afterwards in a new terminal: which -a ep    (should list only $dir/ep)"
+  fi
 
   cat <<'EOF'
 

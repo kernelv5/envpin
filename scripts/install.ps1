@@ -198,6 +198,28 @@ function Install-EnvPin {
             if (-not (Test-PathEntry $env:Path $dir)) { $env:Path = $env:Path.TrimEnd(';') + ';' + $dir }
         }
 
+        # ---- Other copies of ep that a new window would find (machine PATH, user PATH, this session)
+        $searchPath = @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'), $env:Path) -join ';'
+        $others = @()
+        foreach ($p in ($searchPath -split ';')) {
+            if (-not $p) { continue }
+            $p = [Environment]::ExpandEnvironmentVariables($p.Trim().Trim('"'))
+            foreach ($name in 'ep.exe', 'ep.cmd', 'ep.bat') {
+                $f = Join-Path $p $name
+                $isNew = $false
+                try { $isNew = [IO.Path]::GetFullPath($f) -ieq [IO.Path]::GetFullPath($dest) } catch {}
+                if (-not $isNew -and (Test-Path -LiteralPath $f -PathType Leaf) -and ($others -notcontains $f)) { $others += $f }
+            }
+        }
+        if ($others.Count -gt 0) {
+            Write-Host ''
+            Write-Host 'IMPORTANT: another copy of ep is on your PATH:' -ForegroundColor Yellow
+            foreach ($o in $others) { Write-Host "  $o" }
+            Write-Host 'It can run instead of the copy just installed. Delete it, for example:'
+            foreach ($o in $others) { Write-Host "  Remove-Item -LiteralPath '$o'" }
+            Write-Host "Check afterwards in a new window: Get-Command ep -All   (should list only $dest)"
+        }
+
         Write-Host @"
 
 Get started

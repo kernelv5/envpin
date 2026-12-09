@@ -34,6 +34,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   and adds the line only once. The same commands are in the installers' closing steps and the
   install guide, with the fix for PowerShell's `running scripts is disabled` error.
 
+### Fixed
+
+- The installers now warn when another copy of `ep` is on your PATH, list each copy with the
+  command to delete it, and say how to check with `which -a ep` or `Get-Command ep -All`. Before,
+  an older copy could keep running after an install without any notice.
+- When the install folder is not on your PATH, the Linux and macOS installer prints one
+  paste-ready line for your shell's startup file (`~/.zshrc`, `~/.bashrc` or `~/.bash_profile`)
+  that adds the folder only once.
+
 ## [1.1.0] - 2026-11-28
 
 ### Changed
