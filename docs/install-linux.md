@@ -342,8 +342,18 @@ The last line proves it: the secret is now set in this terminal. Clean up the te
 
 ```sh
 ep unload
-ep secret delete TEST_SECRET --yes
+ep secret delete TEST_SECRET
 ```
+
+`ep secret delete` asks before it deletes anything. Type `y` and press Enter:
+
+```text
+Unloaded 1 secret.
+Delete "TEST_SECRET" from workspace "default"? [y/N]: y
+Deleted "TEST_SECRET" from workspace "default".
+```
+
+Pressing Enter without typing `y` keeps the secret.
 
 **If you see something else:**
 
