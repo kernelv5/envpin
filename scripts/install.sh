@@ -134,12 +134,19 @@ main() {
     info "Verifying the checksums file signature with cosign..."
     fetch "$url_base/$CHECKSUMS.sig" "$tmp/$CHECKSUMS.sig"
     fetch "$url_base/$CHECKSUMS.pem" "$tmp/$CHECKSUMS.pem"
-    cosign verify-blob \
+    # cosign's own output (including deprecation notes from newer versions) is shown
+    # only when the check fails.
+    if cosign_out=$(cosign verify-blob \
       --certificate "$tmp/$CHECKSUMS.pem" \
       --signature "$tmp/$CHECKSUMS.sig" \
       --certificate-identity-regexp "^https://github.com/${REPO}/\.github/workflows/.+@refs/tags/v.+$" \
       --certificate-oidc-issuer "$OIDC_ISSUER" \
-      "$tmp/$CHECKSUMS" >/dev/null || die "cosign signature check failed for $CHECKSUMS; nothing was installed"
+      "$tmp/$CHECKSUMS" 2>&1); then
+      info "Signature OK (cosign)."
+    else
+      printf '%s\n' "$cosign_out" >&2
+      die "cosign signature check failed for $CHECKSUMS; nothing was installed"
+    fi
   else
     info "Note: cosign not found, skipping the signature check. The SHA-256 check still runs."
   fi

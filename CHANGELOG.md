@@ -14,6 +14,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `ep upgrade --rollback` returns to the version and data from before the upgrade,
   `ep upgrade --clean` deletes the backup, and `ep upgrade --check` only reports whether a newer
   version exists.
+- Step-by-step install guides for [Windows](docs/install-windows.md),
+  [macOS](docs/install-macos.md) and [Linux](docs/install-linux.md).
+
+### Changed
+
+- The installers print one line, `Signature OK (cosign).`, when the cosign check passes. The
+  deprecation notes that newer cosign versions print are no longer shown. When the check fails,
+  cosign's full message is still shown.
 
 ## [1.2.0] - 2026-12-09
 

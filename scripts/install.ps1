@@ -101,13 +101,22 @@ function Install-EnvPin {
             $pem = Join-Path $tmp "$checksumsName.pem"
             Get-Remote "$base/$checksumsName.sig" $sig
             Get-Remote "$base/$checksumsName.pem" $pem
-            & $cosign.Source verify-blob `
+            # cosign's own output (including deprecation notes from newer versions) is shown
+            # only when the check fails. 'Continue' keeps Windows PowerShell 5.1 from turning
+            # cosign's stderr lines into a terminating error.
+            $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            $cosignOut = & $cosign.Source verify-blob `
                 --certificate $pem `
                 --signature $sig `
                 --certificate-identity-regexp '^https://github.com/kernelv5/envpin/\.github/workflows/.+@refs/tags/v.+$' `
                 --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
-                $checksums | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "cosign signature check failed for $checksumsName; nothing was installed." }
+                $checksums 2>&1
+            $cosignRc = $LASTEXITCODE; $ErrorActionPreference = $prevEap
+            if ($cosignRc -ne 0) {
+                $cosignOut | ForEach-Object { Write-Host "$_" }
+                throw "cosign signature check failed for $checksumsName; nothing was installed."
+            }
+            Write-Host 'Signature OK (cosign).'
         }
         else {
             Write-Host 'Note: cosign not found, skipping the signature check. The SHA-256 check still runs.'

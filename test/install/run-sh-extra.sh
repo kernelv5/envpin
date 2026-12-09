@@ -12,6 +12,8 @@ mkdir -p "$W/cs" "$W/t" "$W/h"
 cat > "$W/cs/cosign" <<'EOF'
 #!/bin/sh
 echo "$@" >> "$COSIGN_LOG"
+echo "Flag --certificate has been deprecated, please use --bundle" >&2
+[ "${COSIGN_RC:-0}" = 0 ] && echo "Verified OK" >&2 || echo "Error: none of the expected identities matched" >&2
 exit ${COSIGN_RC:-0}
 EOF
 chmod +x "$W/cs/cosign"
@@ -22,10 +24,12 @@ rm -rf "$W/i"; out=$(inst ENVPIN_VERSION=1.0.0); rc=$?
 for v in 1.0.0; do touch "$REL/download/v$v/envpin_${v}_checksums.txt.sig" "$REL/download/v$v/envpin_${v}_checksums.txt.pem"; done
 rm -rf "$W/i"; : > "$W/cosign.log"; out=$(inst ENVPIN_VERSION=1.0.0 COSIGN_RC=0); rc=$?
 [ $rc -eq 0 ] && [ -x "$W/i/ep" ] && ok "cosign ok => install" || bad "cosign ok" "$out"
+case "$out" in *deprecated*|*"Verified OK"*) bad "cosign noise shown on success" "$out" ;; *"Signature OK (cosign)."*) ok "cosign success: one clean line, no cosign noise" ;; *) bad "no Signature OK line" "$out" ;; esac
 cat "$W/cosign.log"
 grep -q -- "--certificate-oidc-issuer https://token.actions.githubusercontent.com" "$W/cosign.log" && grep -q -- "--certificate-identity-regexp" "$W/cosign.log" && ok "cosign pins issuer + identity regexp" || bad "cosign args"
 rm -rf "$W/i"; out=$(inst ENVPIN_VERSION=1.0.0 COSIGN_RC=1); rc=$?
 [ $rc -ne 0 ] && [ ! -e "$W/i/ep" ] && ok "cosign fails => nothing installed" || bad "cosign fail installed" "$out"
+case "$out" in *"none of the expected identities"*) ok "cosign failure: its own error is shown" ;; *) bad "cosign error hidden on failure" "$out" ;; esac
 # cosign OK but archive tampered => still SHA fail
 for v in 1.0.1; do touch "$REL/download/v$v/envpin_${v}_checksums.txt.sig" "$REL/download/v$v/envpin_${v}_checksums.txt.pem"; done
 rm -rf "$W/i"; out=$(inst ENVPIN_VERSION=1.0.1 COSIGN_RC=0); rc=$?
