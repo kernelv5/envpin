@@ -50,6 +50,10 @@ Go binary with a server, a command line, a web UI and an MCP endpoint. The comma
 
 ### Install
 
+**New to envpin?** Follow the step-by-step guide for your system. It shows what to type, what you
+should see and how far along you are: [Windows](docs/install-windows.md) | [macOS](docs/install-macos.md) |
+[Linux](docs/install-linux.md).
+
 Install envpin with one command. Linux or macOS:
 
 ```sh
@@ -348,6 +352,8 @@ ep restore envpin-backup.etb
 
 ## Documentation
 
+- Step-by-step setup: [Windows](docs/install-windows.md), [macOS](docs/install-macos.md),
+  [Linux](docs/install-linux.md). Install, check, server, client and `ep load`, with expected output.
 - [Install guide](docs/install.md): one-line installers, manual install, first run, services, config.
 - [CLI reference](docs/cli.md): every command and flag, masking rules, exit codes.
 - [REST API](docs/api.md): authentication, errors, endpoints. The full schema is in

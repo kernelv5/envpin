@@ -7,6 +7,10 @@ envpin is one binary. `ep` is the command line, and `ep server install` sets up 
 It runs on Linux (amd64, arm64), macOS (Intel and Apple Silicon) and Windows (amd64).
 You need no other software.
 
+**First time?** The step-by-step guides take you from nothing to a working setup, with the
+expected output of every step: [Windows](install-windows.md), [macOS](install-macos.md),
+[Linux](install-linux.md). This page is the full reference.
+
 Contents:
 
 - [One-line installers](#one-line-installers)
