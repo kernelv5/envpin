@@ -618,37 +618,20 @@ and an owner-only access list on Windows.
 
 ## Upgrade
 
-Your data file and config stay where they are. Back up before you upgrade.
+From version 1.3.0 on, one command upgrades envpin, with a backup and a way back:
 
-1. Back up everything:
+```sh
+ep upgrade              # stop the server, back up, upgrade, start the server
+ep upgrade --rollback   # something wrong? go back to the version and data you had
+ep upgrade --clean      # everything works? delete the backup
+```
 
-   ```sh
-   ep backup -o ~/envpin-before-upgrade.etb
-   ```
+`ep upgrade` shows what it will do and asks once. See [`ep upgrade`](cli.md#ep-upgrade) for every
+step and option. A server on another computer is not changed: run `ep upgrade` there too.
 
-   The command asks for a backup passphrase. Keep it safe.
-
-2. Install the new version with the same method you used first. For example, run the one-line
-   installer again. If the server was set up with `ep server install` and is running, the
-   installer stops it, replaces the binary and starts it again.
-3. If you installed another way, or run the server in a terminal, restart it yourself:
-
-   ```sh
-   ep server stop
-   ep server start
-   ```
-
-4. Check the versions:
-
-   ```sh
-   ep show version
-   ```
-
-   The client warns when its version is too old for the server, or when the major versions
-   differ.
-
-On Windows a running server keeps `ep.exe` in use. If the installer cannot replace it, stop the
-server (`ep server stop`, or `Ctrl+C` in its window) and run the installer again.
+On a version older than 1.3.0, run the one-line installer again instead. If the server was set
+up with `ep server install` and is running, the installer stops it, replaces the binary and
+starts it again. Make a backup first with `ep backup -o ~/envpin-before-upgrade.etb`.
 
 ## Uninstall
 

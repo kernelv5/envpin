@@ -89,6 +89,48 @@ try {
     # Full removal. It deletes the per-user envpin folders, so it runs on CI runners only.
     if ($env:CI -eq 'true') {
         Ep server install --config $cfg | Out-Null
+
+        # ep upgrade, --rollback and --clean, for real: the installed server is stopped, backed
+        # up, upgraded to a build stamped 9.9.9 from a local release site, started, rolled back.
+        $rel = "$root\rel"; $rp = $port + 1
+        New-Item -ItemType Directory -Force "$rel\download\v9.9.9", "$rel\stage" | Out-Null
+        Push-Location $Repo
+        go build -ldflags "-X github.com/kernelv5/envpin/internal/version.Version=9.9.9" -o "$rel\stage\ep.exe" ./cmd/ep
+        Pop-Location
+        $arch = (go env GOARCH).Trim()
+        $zip = "envpin_9.9.9_windows_$arch.zip"
+        Compress-Archive -Path "$rel\stage\ep.exe" -DestinationPath "$rel\download\v9.9.9\$zip"
+        $sum = (Get-FileHash "$rel\download\v9.9.9\$zip" -Algorithm SHA256).Hash.ToLower()
+        "$sum  $zip" | Set-Content -Encoding ascii "$rel\download\v9.9.9\envpin_9.9.9_checksums.txt"
+        '{"tag_name":"v9.9.9"}' | Set-Content -Encoding ascii "$rel\latest"
+        $site = Start-Process python -ArgumentList '-m', 'http.server', "$rp", '--bind', '127.0.0.1', '--directory', $rel -PassThru -WindowStyle Hidden
+        Start-Sleep 2
+        $env:ENVPIN_API_URL = "http://127.0.0.1:$rp/latest"; $env:ENVPIN_DOWNLOAD_BASE = "http://127.0.0.1:$rp/download"
+        function SrvVer { try { (Invoke-RestMethod "http://127.0.0.1:$port/api/v1/version" -TimeoutSec 3).server } catch { '' } }
+        function Get-Secret { ((Ep secret get UPG_CHECK) -split "`r?`n")[0].Trim() }
+        $before = ((Ep --version) -split ' ')[1]
+        Ep secret set UPG_CHECK value-before-upgrade --plain | Out-Null
+
+        $o = Ep upgrade --check
+        Check ($rc -eq 0 -and $o -match 'A newer version of envpin is available: 9\.9\.9') 'upgrade --check finds the newer release' $o
+
+        $o = Ep upgrade
+        Check ($rc -ne 0 -and $o -match '--yes' -and (Ep --version) -match "envpin $([regex]::Escape($before)) ") 'upgrade without a terminal asks for --yes and changes nothing' $o
+
+        $o = Ep upgrade --yes; $upRc = $rc
+        $why = "rc=$upRc version=$(Ep --version) server=$(SrvVer) secret=$(Get-Secret) backup=$(Test-Path "$env:APPDATA\envpin\upgrade-backup\backup.json")"
+        Check ($upRc -eq 0 -and (Ep --version) -match 'envpin 9\.9\.9 ' -and (SrvVer) -eq '9.9.9' -and (Get-Secret) -eq 'value-before-upgrade' -and (Test-Path "$env:APPDATA\envpin\upgrade-backup\backup.json") -and $o -match 'ep upgrade --rollback' -and $o -match 'ep upgrade --clean') 'upgrade stops the server, backs up, replaces the program and starts the new server' ($why + "`n" + $o)
+
+        Ep secret set UPG_CHECK value-after-upgrade --plain | Out-Null
+        $o = Ep upgrade --rollback --yes; $rbRc = $rc
+        $why = "rc=$rbRc version=$(Ep --version) server=$(SrvVer) secret=$(Get-Secret) old-left=$(Test-Path "$exe.old")"
+        Check ($rbRc -eq 0 -and (Ep --version) -match "envpin $([regex]::Escape($before)) " -and (SrvVer) -eq $before -and (Get-Secret) -eq 'value-before-upgrade') 'upgrade --rollback puts the old program and data back and restarts the server' ($why + "`n" + $o)
+
+        $o = Ep upgrade --clean --yes
+        Check ($rc -eq 0 -and -not (Test-Path "$env:APPDATA\envpin\upgrade-backup") -and -not (Test-Path "$exe.old")) 'upgrade --clean deletes the backup (and no old program is left)' $o
+
+        Stop-Process -Id $site.Id -Force -ErrorAction SilentlyContinue
+        Remove-Item Env:ENVPIN_API_URL, Env:ENVPIN_DOWNLOAD_BASE -ErrorAction SilentlyContinue
         $o = Ep uninstall --purge --dry-run
         Check ($rc -eq 0 -and $o -match 'Dry run: nothing was changed' -and (Test-Path "$root\data\envpin.db") -and (Test-Path $exe)) 'uninstall --purge --dry-run lists and changes nothing' $o
 

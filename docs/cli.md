@@ -77,6 +77,42 @@ ep configure --host 127.0.0.1 --scheme http
 ep configure --host 10.0.0.5 --trust-fingerprint 3f1c...e9a0
 ```
 
+### `ep upgrade`
+
+Upgrades this `ep` program to the newest release, or to the version given with `--version`.
+Everything happens in one run:
+
+1. It downloads the release for this computer, checks its SHA-256 checksum (and the cosign
+   signature when cosign is installed) and checks that the new program runs. Nothing has
+   changed yet; a failure here stops with "Nothing was changed".
+2. If the server runs on this computer (set up with `ep server install`), it stops it.
+3. It makes a backup in `<envpin folder>/upgrade-backup`: the current program and, when the
+   server is on this computer, its data folder, master key and config file; the client
+   settings too. One backup is kept at a time; a new upgrade replaces it.
+4. It replaces the program and starts the server again. It checks that the server answers with
+   the new version. If the server does not start, it restores the backup by itself.
+
+A server on another computer is not changed: run `ep upgrade` there too. A server that runs in a
+terminal (not set up with `ep server install`) must be stopped first.
+
+| Flag | Meaning |
+| --- | --- |
+| `--check` | Only say whether a newer version exists; change nothing |
+| `--rollback` | Go back to the program and data from before the last upgrade. Secrets added or changed since then are lost. |
+| `--clean` | Delete the backup of the last upgrade; `--rollback` is no longer possible afterwards |
+| `--version <v>` | Install this version instead of the newest, also an older one |
+| `-y`, `--yes` | Do not ask for confirmation (needed when there is no terminal) |
+
+If the program's folder is not writable (for example `/usr/local/bin`), run the one-line
+installer again, or `sudo ep upgrade`. `ENVPIN_NO_SERVER_RESTART=1` leaves a running server alone.
+
+```sh
+ep upgrade
+ep upgrade --check
+ep upgrade --rollback
+ep upgrade --clean
+```
+
 ### `ep uninstall`
 
 Removes envpin from this machine: it stops the server and removes its auto-start (if a server is

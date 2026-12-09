@@ -9,7 +9,7 @@ import (
 
 // Set at build time with -ldflags "-X github.com/kernelv5/envpin/internal/version.Version=...".
 var (
-	Version = "1.2.0"
+	Version = "1.3.0"
 	Commit  = "none"
 	Date    = "unknown"
 )

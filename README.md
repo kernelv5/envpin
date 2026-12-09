@@ -74,9 +74,58 @@ $env:ENVPIN_VERSION = '1.2.0'
 irm https://raw.githubusercontent.com/kernelv5/envpin/main/scripts/install.ps1 | iex
 ```
 
-Run the installer again to upgrade or downgrade: it replaces the `ep` binary and leaves your
-data and configuration alone. `ep show version` prints the version you have. More options are in
-the [install guide](docs/install.md).
+To upgrade later, run `ep upgrade` (see [Upgrade](#upgrade) below). `ep --version` prints the
+version you have. More options are in the [install guide](docs/install.md).
+
+### Upgrade
+
+One command upgrades envpin. It is safe to run at any time.
+
+**Step 1. Upgrade.**
+
+```sh
+ep upgrade
+```
+
+It shows what it will do and asks `Upgrade now? [y/N]`. Type `y` and press Enter. Then it does
+everything by itself: it downloads the new version and checks it, stops the server if it runs on
+this computer, makes a backup (the program, your secrets database, master key and settings),
+replaces the program and starts the server again. You should see:
+
+```text
+The server is running envpin 1.3.0.
+
+Done. envpin is now 1.3.0.
+
+A backup of envpin 1.2.0 is kept in ...
+  Something wrong?       Go back with:       ep upgrade --rollback
+  Everything works?      Delete the backup:  ep upgrade --clean
+```
+
+If the server does not start with the new version, `ep upgrade` puts the old version back by
+itself and tells you so.
+
+**Step 2. Check.** Open a new terminal and run `ep --version` and `ep ping`. You should see the
+new version and `status: ok`.
+
+**Step 3. Finish.** When everything works, delete the backup:
+
+```sh
+ep upgrade --clean
+```
+
+Something wrong after an upgrade? Go back to the version you had, with its data:
+
+```sh
+ep upgrade --rollback
+```
+
+Secrets you added or changed after the upgrade are lost when you roll back.
+
+- `ep upgrade --check` only tells you whether a newer version exists.
+- A server on another computer is not changed: run `ep upgrade` on that computer too.
+- `ep upgrade` came with 1.3.0. On an older version, run the one-line installer once instead;
+  from then on, use `ep upgrade`.
 
 ### Build from source
 

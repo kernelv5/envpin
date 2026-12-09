@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-09
+
+### Added
+
+- `ep upgrade`: upgrades envpin in one step. It downloads the new release and checks its
+  checksum (and cosign signature when cosign is installed), stops the server on this computer,
+  backs up the program, the secrets database, the master key and the settings, replaces the
+  program, and starts the server again. If the server does not start, it goes back by itself.
+  `ep upgrade --rollback` returns to the version and data from before the upgrade,
+  `ep upgrade --clean` deletes the backup, and `ep upgrade --check` only reports whether a newer
+  version exists.
+
 ## [1.2.0] - 2026-12-09
 
 ### Added

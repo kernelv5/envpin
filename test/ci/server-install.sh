@@ -114,6 +114,52 @@ $st"
 # Full removal. It deletes the per-user envpin folders, so it runs on CI runners only.
 if [ "${CI:-}" = true ]; then
   "$BIN" server install --config "$CFG" </dev/null >/dev/null 2>&1
+
+  # ep upgrade, --rollback and --clean, for real: the installed server is stopped, backed up,
+  # upgraded to a build stamped 9.9.9 from a local release site, started, rolled back, cleaned.
+  REL="$ROOT/rel"; RP=$((PORT + 1))
+  os=$(cd "$REPO" && go env GOOS); arch=$(cd "$REPO" && go env GOARCH)
+  mkdir -p "$REL/download/v9.9.9" "$REL/stage"
+  (cd "$REPO" && go build -ldflags "-X github.com/kernelv5/envpin/internal/version.Version=9.9.9" -o "$REL/stage/ep" ./cmd/ep)
+  A="envpin_9.9.9_${os}_${arch}.tar.gz"
+  (cd "$REL/stage" && tar -czf "$REL/download/v9.9.9/$A" ep)
+  python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()+"  "+sys.argv[2])' \
+    "$REL/download/v9.9.9/$A" "$A" > "$REL/download/v9.9.9/envpin_9.9.9_checksums.txt"
+  printf '{"tag_name":"v9.9.9"}' > "$REL/latest"
+  python3 -m http.server "$RP" --bind 127.0.0.1 --directory "$REL" >/dev/null 2>&1 &
+  SITE=$!
+  sleep 2
+  export ENVPIN_API_URL="http://127.0.0.1:$RP/latest" ENVPIN_DOWNLOAD_BASE="http://127.0.0.1:$RP/download"
+  BEFORE=$("$BIN" --version | awk '{print $2}')
+  srvver() { curl -fsS -m 3 "http://127.0.0.1:$PORT/api/v1/version" 2>/dev/null; }
+  "$BIN" secret set UPG_CHECK value-before-upgrade --plain >/dev/null 2>&1
+
+  out=$("$BIN" upgrade --check 2>&1 </dev/null); rc=$?
+  { [ $rc = 0 ] && has "$out" "A newer version of envpin is available: 9.9.9"; }
+  check $? "upgrade --check finds the newer release" "$out"
+
+  out=$("$BIN" upgrade 2>&1 </dev/null); rc=$?
+  { [ $rc != 0 ] && has "$out" "--yes" && has "$("$BIN" --version)" "envpin $BEFORE "; }
+  check $? "upgrade without a terminal asks for --yes and changes nothing" "$out"
+
+  out=$("$BIN" upgrade --yes 2>&1 </dev/null); rc=$?
+  { [ $rc = 0 ] && has "$("$BIN" --version)" "envpin 9.9.9 " && has "$(srvver)" '"9.9.9"' \
+      && [ "$("$BIN" secret get UPG_CHECK 2>/dev/null)" = value-before-upgrade ] \
+      && [ -f "$HOME/.envpin/upgrade-backup/backup.json" ] && has "$out" "ep upgrade --rollback" && has "$out" "ep upgrade --clean"; }
+  check $? "upgrade stops the server, backs up, replaces the program and starts the new server" "$out"
+
+  "$BIN" secret set UPG_CHECK value-after-upgrade --plain >/dev/null 2>&1
+  out=$("$BIN" upgrade --rollback --yes 2>&1 </dev/null); rc=$?
+  { [ $rc = 0 ] && has "$("$BIN" --version)" "envpin $BEFORE " && has "$(srvver)" "\"$BEFORE\"" \
+      && [ "$("$BIN" secret get UPG_CHECK 2>/dev/null)" = value-before-upgrade ]; }
+  check $? "upgrade --rollback puts the old program and data back and restarts the server" "$out"
+
+  out=$("$BIN" upgrade --clean --yes 2>&1 </dev/null); rc=$?
+  { [ $rc = 0 ] && [ ! -e "$HOME/.envpin/upgrade-backup" ]; }
+  check $? "upgrade --clean deletes the backup" "$out"
+
+  kill "$SITE" 2>/dev/null
+  unset ENVPIN_API_URL ENVPIN_DOWNLOAD_BASE
   out=$("$BIN" uninstall --purge --dry-run 2>&1 </dev/null); rc=$?
   { [ $rc = 0 ] && has "$out" "Dry run: nothing was changed." && [ -f "$ROOT/data/envpin.db" ] && [ -x "$BIN" ]; }
   check $? "uninstall --purge --dry-run lists and changes nothing" "$out"

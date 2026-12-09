@@ -268,6 +268,7 @@ Step 4. Turn on "ep load" for PowerShell  (once)
 Good to know
   - Web UI:  http://127.0.0.1:7700  (user "admin" and the web password from step 1)
   - Check the server:            ep server status
+  - Upgrade later:               ep upgrade
   - Lost the token or password:  ep server reset-admin
   - Guide:   https://github.com/kernelv5/envpin/blob/main/docs/install.md
 "@

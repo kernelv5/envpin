@@ -164,6 +164,7 @@ The CLI follows Terraform's style (`ep workspace select dev`) and works the same
 | Command | What it does |
 | --- | --- |
 | `ep configure` | Interactive: server host (default `127.0.0.1`), port (default `7700`), scheme (HTTPS if the server offers it, else HTTP). Saves to the client config. Then asks for a token (hidden input), verifies and stores it, unless a stored token is still valid; skipped with `--yes`, `--json`, an empty answer or no input |
+| `ep upgrade` | Upgrades to the newest release (or `--version`): verifies the download, stops the local server, backs up program, data, key and settings, replaces the program, starts the server, and rolls back by itself if it does not start. `--rollback` restores the backup, `--clean` deletes it, `--check` only reports |
 | `ep uninstall` | Removes the server's auto-start and the program from this machine; data is kept. `--purge` also deletes the data, master key, configuration and saved login after the word `purge` is typed; `--dry-run` lists and changes nothing |
 | `ep login` | Prompts for a token (or reads `ENVPIN_TOKEN`), verifies it, stores it in the client config (0600) |
 | `ep logout` | Removes the stored token |

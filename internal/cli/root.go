@@ -58,6 +58,7 @@ func NewRootCmd() *cobra.Command {
 // Execute runs the CLI and returns the process exit code.
 func Execute() int {
 	global = globalFlags{}
+	cleanupOldBinary()
 	root := NewRootCmd()
 	if err := root.Execute(); err != nil {
 		var ee *exitError
