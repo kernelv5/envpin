@@ -103,8 +103,13 @@ try {
         $sum = (Get-FileHash "$rel\download\v9.9.9\$zip" -Algorithm SHA256).Hash.ToLower()
         "$sum  $zip" | Set-Content -Encoding ascii "$rel\download\v9.9.9\envpin_9.9.9_checksums.txt"
         '{"tag_name":"v9.9.9"}' | Set-Content -Encoding ascii "$rel\latest"
-        $site = Start-Process python -ArgumentList '-m', 'http.server', "$rp", '--bind', '127.0.0.1', '--directory', $rel -PassThru -WindowStyle Hidden
-        Start-Sleep 2
+        # Start-Process does not quote arguments, and $rel has spaces: quote it here.
+        $site = Start-Process python -ArgumentList '-m', 'http.server', "$rp", '--bind', '127.0.0.1', '--directory', "`"$rel`"" -PassThru -WindowStyle Hidden -RedirectStandardError "$root\site.err"
+        $up = $false
+        for ($i = 0; $i -lt 60 -and -not $up; $i++) {
+            try { Invoke-WebRequest "http://127.0.0.1:$rp/latest" -UseBasicParsing -TimeoutSec 2 | Out-Null; $up = $true } catch { Start-Sleep -Milliseconds 500 }
+        }
+        Check $up 'the local release site for the upgrade checks is up' (Get-Content "$root\site.err" -Raw -ErrorAction SilentlyContinue)
         $env:ENVPIN_API_URL = "http://127.0.0.1:$rp/latest"; $env:ENVPIN_DOWNLOAD_BASE = "http://127.0.0.1:$rp/download"
         function SrvVer { try { (Invoke-RestMethod "http://127.0.0.1:$port/api/v1/version" -TimeoutSec 3).server } catch { '' } }
         function Get-Secret { ((Ep secret get UPG_CHECK) -split "`r?`n")[0].Trim() }
