@@ -209,6 +209,8 @@ main() {
   esac
 
   if [ "$on_path" = 0 ]; then
+    # The ~ is printed for the user to read, not expanded here.
+    # shellcheck disable=SC2088
     case "${SHELL:-}" in
       */zsh) rc='~/.zshrc' ;;
       */bash) if [ "$OS" = darwin ]; then rc='~/.bash_profile'; else rc='~/.bashrc'; fi ;;

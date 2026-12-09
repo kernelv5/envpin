@@ -97,10 +97,11 @@ try {
 
         $o = Ep uninstall --purge --yes; $unRc = $rc
         # The program and its folder are removed by a helper a few seconds after ep has ended.
-        foreach ($i in 1..40) { if (-not (Test-Path "$rootin")) { break }; Start-Sleep -Milliseconds 500 }
+        foreach ($i in 1..40) { if (-not (Test-Path "$root\bin")) { break }; Start-Sleep -Milliseconds 500 }
         $left = (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).envpin
-        $gone = -not (Test-Path $exe) -and -not (Test-Path "$root\bin") -and -not (Test-Path "$root\data") -and -not (Test-Path "$root\master.key") -and -not (Test-Path $cfg) -and -not (Test-Path "$root\client.yaml") -and -not (Test-Path "$env:APPDATA\envpin") -and -not (Test-Path "$env:USERPROFILE\.envpin")
-        Check ($unRc -eq 0 -and -not $left -and $gone) 'uninstall --purge removes the server, the program, the data and the config' $o
+        $still = @(@($exe, "$root\bin", "$root\data", "$root\master.key", $cfg, "$root\client.yaml", "$env:APPDATA\envpin", "$env:USERPROFILE\.envpin") | Where-Object { Test-Path -LiteralPath $_ })
+        $why = "rc=$unRc; Run entry left: $([bool]$left); still there: $($still -join ', ')"
+        Check ($unRc -eq 0 -and -not $left -and $still.Count -eq 0) 'uninstall --purge removes the server, the program, the data and the config' ($why + "`n" + $o)
     }
 }
 finally {

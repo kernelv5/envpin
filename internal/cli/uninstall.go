@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/kernelv5/envpin/internal/auth"
 	"github.com/kernelv5/envpin/internal/config"
@@ -325,7 +326,7 @@ func runUninstall(cmd *cobra.Command, env uninstallEnv, purge, yes, dryRun bool)
 			fmt.Fprintf(out, "Deleted %s\n", f)
 		}
 		for _, d := range p.emptyDirs {
-			_ = os.Remove(d) // succeeds only when empty
+			removeEmptyDir(d)
 		}
 	}
 
@@ -393,4 +394,22 @@ func hookProfiles() []string {
 		}
 	}
 	return found
+}
+
+// removeEmptyDir removes d only when it is empty. On Windows a server that was just stopped
+// can still hold its files open for a moment; deleted files then stay in the folder until it
+// exits, and the folder looks non-empty. So it tries again for a few seconds, but only while
+// the folder holds nothing it can list: a folder with other files in it is left alone at once.
+func removeEmptyDir(d string) {
+	for i := 0; i < 20; i++ {
+		err := os.Remove(d)
+		if err == nil || os.IsNotExist(err) {
+			return
+		}
+		entries, rerr := os.ReadDir(d)
+		if rerr != nil || len(entries) > 0 {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 }
