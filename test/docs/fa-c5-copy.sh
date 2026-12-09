@@ -10,7 +10,7 @@ X
 chmod +x "$T/bin/xclip"
 command -v xclip
 fa_start_server
-printf 'clipval-abcdefghij-1\n' | ep secrets set CP >/dev/null 2>&1
+printf 'clipval-abcdefghij-1\n' | ep secret set CP >/dev/null 2>&1
 ep copy CP; echo "rc=$?  clipboard now: [$(cat $FAKECLIP)]"
 echo "masking on during copy: $(ep security 2>&1)"
 sleep 10; echo "t+10s: [$(cat $FAKECLIP)]"

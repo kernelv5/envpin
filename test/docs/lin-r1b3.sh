@@ -20,7 +20,7 @@ TOK=$(sed -n 's/^admin_token=//p' "$HOME/.envpin/data/admin-token.txt")
 printf '127.0.0.1\n%s\n' $PORT | ep configure >/dev/null
 ENVPIN_TOKEN=$TOK ep login
 ep workspace new ai-agent >/dev/null; ep user add ai-agent >/dev/null; ep user grant ai-agent ai-agent --read >/dev/null
-printf '%s' 'agent-db-secret-9' | ep -w ai-agent secrets set DB_PASSWORD >/dev/null
+printf '%s' 'agent-db-secret-9' | ep -w ai-agent secret set DB_PASSWORD >/dev/null
 RO=$(ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop" | grep -o 'epk_[A-Za-z0-9_-]*')
 rpc() { curl -s -X POST "http://127.0.0.1:$PORT/mcp" -H "Authorization: Bearer $1" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d "$2"; echo; }
 call() { rpc "$1" "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"$2\",\"arguments\":$3}}" | cut -c1-330; }

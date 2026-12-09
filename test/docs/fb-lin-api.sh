@@ -10,8 +10,8 @@ fresh api1
 export S=http://127.0.0.1:$PORT ENVPIN_TOKEN=$TOK ADMIN_TOKEN=$TOK
 WP=$(sed -n 's/^web_password=//p' "$HOME/.envpin/data/admin-token.txt")
 ep workspace new dev >/dev/null; ep user add ai-agent >/dev/null
-printf 'v1-aaaaaaaaaaaa\n' | ep -w dev secrets set DB_PASSWORD >/dev/null; printf 'v2-bbbbbbbbbbbb\n' | ep -w dev secrets set DB_PASSWORD >/dev/null
-ep -w dev secrets set OLD_KEY abcdefghijkl >/dev/null
+printf 'v1-aaaaaaaaaaaa\n' | ep -w dev secret set DB_PASSWORD >/dev/null; printf 'v2-bbbbbbbbbbbb\n' | ep -w dev secret set DB_PASSWORD >/dev/null
+ep -w dev secret set OLD_KEY abcdefghijkl >/dev/null
 python3 - "$DOCAPI" "$T/api-examples" "$WP" <<'PY'
 import re, sys, os
 doc = open(sys.argv[1], encoding="utf-8").read().split("## Examples", 1)[1]

@@ -380,7 +380,7 @@ func TestUnload(t *testing.T) {
 }
 
 func TestSecretsLoadUnloadSubcommands(t *testing.T) {
-	parent := &cobra.Command{Use: "secrets"}
+	parent := &cobra.Command{Use: "secret"}
 	addSecretsSubcommands(parent)
 	for _, name := range []string{"load", "unload"} {
 		c, _, err := parent.Find([]string{name})

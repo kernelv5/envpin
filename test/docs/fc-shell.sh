@@ -12,8 +12,8 @@ for i in $(seq 1 40); do sleep 0.25; curl -s -o /dev/null http://127.0.0.1:$PORT
 ADM=$(sed -n 's/^admin_token=//p' "$HOME/.envpin/data/admin-token.txt")
 printf '127.0.0.1\n%s\n' $PORT | ep configure >/dev/null 2>&1
 ENVPIN_TOKEN=$ADM ep login >/dev/null 2>&1
-printf 'p@ss "q" $HOME `id` it'"'"'s-1\n' | ep secrets set HOSTILE >/dev/null
-ep secrets set PLAINV pv --plain >/dev/null
+printf 'p@ss "q" $HOME `id` it'"'"'s-1\n' | ep secret set HOSTILE >/dev/null
+ep secret set PLAINV pv --plain >/dev/null
 DOC=/path/to/envpin/docs/cli.md
 BL=$(grep -F 'eval "$(ep shell init bash)"' "$DOC" | head -1); echo "doc bash line: $BL"
 ZL=${BL//bash/zsh}

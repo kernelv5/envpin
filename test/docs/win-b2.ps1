@@ -5,12 +5,12 @@ Rn 'load (no tag)' { ep load; $LASTEXITCODE }
 Rn 'env after load' { "DB_PASSWORD set: $([bool]$env:DB_PASSWORD) LOG_LEVEL=$env:LOG_LEVEL LOADED=$env:ENVPIN_LOADED" }
 Rn 'unload' { ep unload }
 Rn 'env after unload' { "DB_PASSWORD set: $([bool]$env:DB_PASSWORD) LOADED=[$env:ENVPIN_LOADED]" }
-Rn 'load tag backend tag postgres' { ep secrets set PG_HOST db.internal --tag backend --tag postgres --plain; ep load --tag backend --tag postgres }
+Rn 'load tag backend tag postgres' { ep secret set PG_HOST db.internal --tag backend --tag postgres --plain; ep load --tag backend --tag postgres }
 Rn 'unload' { ep unload }
 Rn 'load -w dev --verbose' { ep -w dev load --verbose }
 Rn 'unload' { ep unload }
 Rn 'security off --yes' { ep security off --yes; "ENVPIN_SECURITY=$env:ENVPIN_SECURITY" }
-Rn 'get cleartext' { ep secrets get DB_PASSWORD }
+Rn 'get cleartext' { ep secret get DB_PASSWORD }
 Rn 'security' { ep security }
 Rn 'security on' { ep security on; "ENVPIN_SECURITY=[$env:ENVPIN_SECURITY]" }
 Rn 'security off prompt via pipe? (ps)' { "y" | ep security off; "ENVPIN_SECURITY=[$env:ENVPIN_SECURITY]"; ep security on }

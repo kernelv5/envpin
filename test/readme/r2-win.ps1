@@ -37,7 +37,7 @@ C 'ep ping' { ep ping }
 "INSTALL->PING SECONDS (excluding download): $([math]::Round($sw.Elapsed.TotalSeconds,1))"
 Invoke-Expression (& ep shell init powershell | Out-String)
 "hook defined: $((Get-Command ep).CommandType)"
-C 'secrets set DB_PASSWORD s3cr3t-value --tag backend' { ep secrets set DB_PASSWORD s3cr3t-value --tag backend }
+C 'secret set DB_PASSWORD s3cr3t-value --tag backend' { ep secret set DB_PASSWORD s3cr3t-value --tag backend }
 C 'load --tag backend' { ep load --tag backend }
 "DB_PASSWORD in shell: [$env:DB_PASSWORD]"
 C 'unload (README first-load note)' { ep unload }
@@ -48,13 +48,13 @@ Set-Content package.json '{"name":"x","scripts":{"test":"node -e \"console.log(`
 C 'workspace new staging' { ep workspace new staging }
 C 'workspace select staging' { ep workspace select staging }
 C 'workspace list' { ep workspace list }
-C 'secrets set API_KEY ... --expires --desc' { ep secrets set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key" }
-C 'secrets set LOG_LEVEL debug --plain' { ep secrets set LOG_LEVEL debug --plain --tag backend }
-C 'secrets set DB_PASSWORD (staging)' { ep secrets set DB_PASSWORD s3cr3t-value --tag backend --tag postgres }
-C 'secrets set API_KEY v2' { ep secrets set API_KEY s3cr3t-value-2 --tag backend --tag stripe }
-C 'secrets get API_KEY' { ep secrets get API_KEY }
-C 'secrets history API_KEY' { ep secrets history API_KEY }
-C 'secrets rollback API_KEY --version 2' { ep secrets rollback API_KEY --version 2 }
+C 'secret set API_KEY ... --expires --desc' { ep secret set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key" }
+C 'secret set LOG_LEVEL debug --plain' { ep secret set LOG_LEVEL debug --plain --tag backend }
+C 'secret set DB_PASSWORD (staging)' { ep secret set DB_PASSWORD s3cr3t-value --tag backend --tag postgres }
+C 'secret set API_KEY v2' { ep secret set API_KEY s3cr3t-value-2 --tag backend --tag stripe }
+C 'secret get API_KEY' { ep secret get API_KEY }
+C 'secret history API_KEY' { ep secret history API_KEY }
+C 'secret rollback API_KEY --version 2' { ep secret rollback API_KEY --version 2 }
 C 'show --type secret --tag backend' { ep show --type secret --tag backend }
 C 'show --search db' { ep show --search db }
 C 'load --tag backend --tag postgres' { ep load --tag backend --tag postgres }
@@ -106,7 +106,7 @@ $env:ENVPIN_TOKEN = $agentTok
 C 'Route B WITHOUT ENVPIN_WORKSPACE (README claims: default workspace -> workspace not found)' { ep run --tag backend -- npm test }
 $env:ENVPIN_WORKSPACE = 'staging'
 C 'Route B: ENVPIN_TOKEN + ENVPIN_WORKSPACE=staging; run --tag backend -- npm test' { ep run --tag backend -- npm test }
-C 'agent: secrets get (run-only must not see values)' { ep secrets get DB_PASSWORD }
+C 'agent: secret get (run-only must not see values)' { ep secret get DB_PASSWORD }
 C 'agent: load (must be refused)' { ep load --tag backend }
 Remove-Item env:ENVPIN_TOKEN, env:ENVPIN_WORKSPACE
 "TOTAL numbered commands: $($script:n)  nonzero rc: $($script:rcbad)"

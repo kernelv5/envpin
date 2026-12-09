@@ -129,7 +129,7 @@ func TestOneLine(t *testing.T) {
 func TestSecretsSetCreateAndUpdate(t *testing.T) {
 	e := newT10Env(t)
 
-	out, errs := t10Must(t, "", "secrets", "set", "DB_PASSWORD", t10Pass, "--tag", "backend", "--tag", "prod", "--desc", "Main Postgres")
+	out, errs := t10Must(t, "", "secret", "set", "DB_PASSWORD", t10Pass, "--tag", "backend", "--tag", "prod", "--desc", "Main Postgres")
 	if want := `Created secret "DB_PASSWORD" (version 1) in workspace "dev".` + "\n"; out != want {
 		t.Errorf("create output = %q, want %q", out, want)
 	}
@@ -139,7 +139,7 @@ func TestSecretsSetCreateAndUpdate(t *testing.T) {
 		t.Errorf("stored item = %+v", it)
 	}
 
-	out, _ = t10Must(t, "", "secrets", "set", "DB_PASSWORD", "another-secret-value-1")
+	out, _ = t10Must(t, "", "secret", "set", "DB_PASSWORD", "another-secret-value-1")
 	if want := `Updated secret "DB_PASSWORD" (version 2) in workspace "dev".` + "\n"; out != want {
 		t.Errorf("update output = %q, want %q", out, want)
 	}
@@ -152,7 +152,7 @@ func TestSecretsSetCreateAndUpdate(t *testing.T) {
 
 func TestSecretsSetKeepsAndReplacesMetadata(t *testing.T) {
 	e := newT10Env(t)
-	t10Must(t, "", "secrets", "set", "LOG_LEVEL", "debug", "--plain", "--tag", "backend", "--desc", "verbosity", "--expires", "2099-01-31")
+	t10Must(t, "", "secret", "set", "LOG_LEVEL", "debug", "--plain", "--tag", "backend", "--desc", "verbosity", "--expires", "2099-01-31")
 	it := e.item("LOG_LEVEL")
 	if it.Sensitive {
 		t.Fatal("--plain should store sensitive=false")
@@ -162,14 +162,14 @@ func TestSecretsSetKeepsAndReplacesMetadata(t *testing.T) {
 	}
 
 	// Value-only update keeps tags, description, expiry AND the plain flag.
-	t10Must(t, "", "secrets", "set", "LOG_LEVEL", "info")
+	t10Must(t, "", "secret", "set", "LOG_LEVEL", "info")
 	it = e.item("LOG_LEVEL")
 	if it.Value != "info" || it.Sensitive || it.ExpiresAt == nil || it.Description != "verbosity" || strings.Join(it.Tags, ",") != "backend" {
 		t.Errorf("value-only update changed metadata: %+v", it)
 	}
 
 	// Explicit flags replace. --tag replaces all tags.
-	t10Must(t, "", "secrets", "set", "LOG_LEVEL", "warn", "--tag", "ops", "--desc", "", "--expires", "", "--plain=false")
+	t10Must(t, "", "secret", "set", "LOG_LEVEL", "warn", "--tag", "ops", "--desc", "", "--expires", "", "--plain=false")
 	it = e.item("LOG_LEVEL")
 	if it.Value != "warn" || !it.Sensitive || it.ExpiresAt != nil || it.Description != "" || strings.Join(it.Tags, ",") != "ops" {
 		t.Errorf("explicit flags not applied: %+v", it)
@@ -178,7 +178,7 @@ func TestSecretsSetKeepsAndReplacesMetadata(t *testing.T) {
 
 func TestSecretsSetPrompt(t *testing.T) {
 	e := newT10Env(t)
-	out, errs := t10Must(t, t10Prompt+"\n", "secrets", "set", "API_KEY")
+	out, errs := t10Must(t, t10Prompt+"\n", "secret", "set", "API_KEY")
 	if e.item("API_KEY").Value != t10Prompt {
 		t.Errorf("prompted value not stored")
 	}
@@ -200,15 +200,15 @@ func TestSecretsSetErrors(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{"bad key", "", []string{"secrets", "set", "1BAD", "v"}, "invalid secret key"},
-		{"dash in key", "", []string{"secrets", "set", "MY-KEY", "v"}, "invalid secret key"},
-		{"bad expires", "", []string{"secrets", "set", "K", "v", "--expires", "soon"}, "invalid --expires"},
-		{"empty prompt", "\n", []string{"secrets", "set", "K"}, "empty"},
-		{"no input at all", "", []string{"secrets", "set", "K"}, "no input"},
-		{"empty arg", "", []string{"secrets", "set", "K", ""}, "empty"},
-		{"bad tag", "", []string{"secrets", "set", "K", "v", "--tag", "Bad Tag"}, "tag"},
-		{"key is a note", "", []string{"secrets", "set", "A_NOTE_TITLE", "v"}, "already exists as a note"},
-		{"too many args", "", []string{"secrets", "set", "K", "v", "x"}, "accepts between"},
+		{"bad key", "", []string{"secret", "set", "1BAD", "v"}, "invalid secret key"},
+		{"dash in key", "", []string{"secret", "set", "MY-KEY", "v"}, "invalid secret key"},
+		{"bad expires", "", []string{"secret", "set", "K", "v", "--expires", "soon"}, "invalid --expires"},
+		{"empty prompt", "\n", []string{"secret", "set", "K"}, "empty"},
+		{"no input at all", "", []string{"secret", "set", "K"}, "no input"},
+		{"empty arg", "", []string{"secret", "set", "K", ""}, "empty"},
+		{"bad tag", "", []string{"secret", "set", "K", "v", "--tag", "Bad Tag"}, "tag"},
+		{"key is a note", "", []string{"secret", "set", "A_NOTE_TITLE", "v"}, "already exists as a note"},
+		{"too many args", "", []string{"secret", "set", "K", "v", "x"}, "accepts between"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -233,7 +233,7 @@ func TestSecretsSetPermissionErrors(t *testing.T) {
 	e.seed(store.Item{Key: "K", Value: "v-original-123456", Sensitive: true})
 
 	e.login(e.readOnly)
-	_, _, msg := t10Fail(t, "", "secrets", "set", "K", "v-hacked")
+	_, _, msg := t10Fail(t, "", "secret", "set", "K", "v-hacked")
 	if !strings.Contains(msg, "read-only") {
 		t.Errorf("read-only token error = %q", msg)
 	}
@@ -242,7 +242,7 @@ func TestSecretsSetPermissionErrors(t *testing.T) {
 	}
 
 	e.login(e.runOnly)
-	_, _, msg = t10Fail(t, "", "secrets", "set", "K", "v-hacked")
+	_, _, msg = t10Fail(t, "", "secret", "set", "K", "v-hacked")
 	if !strings.Contains(msg, "run-only") || !strings.Contains(msg, "ep run") {
 		t.Errorf("run-only error = %q", msg)
 	}
@@ -250,7 +250,7 @@ func TestSecretsSetPermissionErrors(t *testing.T) {
 
 func TestSecretsSetJSONDoesNotEchoValue(t *testing.T) {
 	e := newT10Env(t)
-	out, errs := t10Must(t, "", "secrets", "set", "DB_PASSWORD", t10Pass, "--json")
+	out, errs := t10Must(t, "", "secret", "set", "DB_PASSWORD", t10Pass, "--json")
 	t10NoLeak(t, "set --json", []string{t10Pass, "s3cr"}, out, errs)
 	var it wire.Item
 	t10JSON(t, out, &it)
@@ -265,7 +265,7 @@ func TestSecretsSetWorkspaceFlag(t *testing.T) {
 	if err := e.st.CreateWorkspace("other"); err != nil {
 		t.Fatal(err)
 	}
-	out, _ := t10Must(t, "", "secrets", "set", "K", "value-in-other-ws", "--workspace", "other")
+	out, _ := t10Must(t, "", "secret", "set", "K", "value-in-other-ws", "--workspace", "other")
 	if !strings.Contains(out, `workspace "other"`) {
 		t.Errorf("output = %q", out)
 	}
@@ -275,7 +275,7 @@ func TestSecretsSetWorkspaceFlag(t *testing.T) {
 	if _, err := e.st.GetItem("other", "K"); err != nil {
 		t.Error(err)
 	}
-	_, _, msg := t10Fail(t, "", "secrets", "set", "K", "v", "--workspace", "nope")
+	_, _, msg := t10Fail(t, "", "secret", "set", "K", "v", "--workspace", "nope")
 	if !strings.Contains(msg, "not found") {
 		t.Errorf("missing workspace error = %q", msg)
 	}
@@ -293,7 +293,7 @@ func TestSecretsGetMasking(t *testing.T) {
 		{"LOG_LEVEL", t10Plain},
 	}
 	for _, tt := range tests {
-		out, errs := t10Must(t, "", "secrets", "get", tt.key)
+		out, errs := t10Must(t, "", "secret", "get", tt.key)
 		if out != tt.want+"\n" {
 			t.Errorf("get %s = %q, want %q", tt.key, out, tt.want)
 		}
@@ -313,7 +313,7 @@ func TestSecretsGetMasking(t *testing.T) {
 	}
 
 	// JSON is masked too.
-	out, _ := t10Must(t, "", "secrets", "get", "DB_PASSWORD", "--json")
+	out, _ := t10Must(t, "", "secret", "get", "DB_PASSWORD", "--json")
 	t10NoLeak(t, "get --json", []string{t10Pass}, out)
 	var it wire.Item
 	t10JSON(t, out, &it)
@@ -326,11 +326,11 @@ func TestSecretsGetSecurityOff(t *testing.T) {
 	e := newT10Env(t)
 	e.seed(store.Item{Key: "DB_PASSWORD", Value: t10Pass, Sensitive: true})
 	t.Setenv("ENVPIN_SECURITY", "off")
-	out, _ := t10Must(t, "", "secrets", "get", "DB_PASSWORD")
+	out, _ := t10Must(t, "", "secret", "get", "DB_PASSWORD")
 	if out != t10Pass+"\n" {
 		t.Errorf("security off: got %q, want clear value", out)
 	}
-	out, _ = t10Must(t, "", "secrets", "get", "DB_PASSWORD", "--json")
+	out, _ = t10Must(t, "", "secret", "get", "DB_PASSWORD", "--json")
 	var it wire.Item
 	t10JSON(t, out, &it)
 	if it.Value != t10Pass {
@@ -338,11 +338,11 @@ func TestSecretsGetSecurityOff(t *testing.T) {
 	}
 	// Any case works, other values do not turn masking off.
 	t.Setenv("ENVPIN_SECURITY", "OFF")
-	if out, _ = t10Must(t, "", "secrets", "get", "DB_PASSWORD"); out != t10Pass+"\n" {
+	if out, _ = t10Must(t, "", "secret", "get", "DB_PASSWORD"); out != t10Pass+"\n" {
 		t.Errorf("ENVPIN_SECURITY=OFF: %q", out)
 	}
 	t.Setenv("ENVPIN_SECURITY", "on")
-	if out, _ = t10Must(t, "", "secrets", "get", "DB_PASSWORD"); strings.Contains(out, t10Pass) {
+	if out, _ = t10Must(t, "", "secret", "get", "DB_PASSWORD"); strings.Contains(out, t10Pass) {
 		t.Errorf("ENVPIN_SECURITY=on revealed the value: %q", out)
 	}
 }
@@ -353,18 +353,18 @@ func TestSecretsGetErrorsAndExpiry(t *testing.T) {
 	e.seed(store.Item{Key: "OLD_KEY", Value: t10Pass, Sensitive: true, ExpiresAt: &past})
 	e.seed(store.Item{Key: "DB_PASSWORD", Value: t10Pass, Sensitive: true})
 
-	out, errs := t10Must(t, "", "secrets", "get", "OLD_KEY")
+	out, errs := t10Must(t, "", "secret", "get", "OLD_KEY")
 	if out != "s3cr********\n" {
 		t.Errorf("expired item still prints its masked value, got %q", out)
 	}
 	if !strings.Contains(errs, "OLD_KEY") || !strings.Contains(errs, "expired") {
 		t.Errorf("expected an expiry warning on stderr, got %q", errs)
 	}
-	if _, errs = t10Must(t, "", "secrets", "get", "DB_PASSWORD"); errs != "" {
+	if _, errs = t10Must(t, "", "secret", "get", "DB_PASSWORD"); errs != "" {
 		t.Errorf("unexpected stderr for a valid item: %q", errs)
 	}
 
-	_, _, msg := t10Fail(t, "", "secrets", "get", "MISSING")
+	_, _, msg := t10Fail(t, "", "secret", "get", "MISSING")
 	if !strings.Contains(msg, "not found") {
 		t.Errorf("missing key error = %q", msg)
 	}
@@ -372,7 +372,7 @@ func TestSecretsGetErrorsAndExpiry(t *testing.T) {
 	e.login(e.runOnly)
 	for _, off := range []string{"", "off"} {
 		t.Setenv("ENVPIN_SECURITY", off)
-		out, errs, msg = t10Fail(t, "", "secrets", "get", "DB_PASSWORD")
+		out, errs, msg = t10Fail(t, "", "secret", "get", "DB_PASSWORD")
 		if want := "this token is run-only: values are never returned; use `ep run`"; msg != want {
 			t.Errorf("run-only (security %q) error = %q, want %q", off, msg, want)
 		}
@@ -381,7 +381,7 @@ func TestSecretsGetErrorsAndExpiry(t *testing.T) {
 
 	// Not logged in.
 	e.login("")
-	_, _, msg = t10Fail(t, "", "secrets", "get", "DB_PASSWORD")
+	_, _, msg = t10Fail(t, "", "secret", "get", "DB_PASSWORD")
 	if !strings.Contains(msg, "ep login") {
 		t.Errorf("not-logged-in error = %q", msg)
 	}
@@ -393,20 +393,20 @@ func TestSecretsDelete(t *testing.T) {
 		e.seed(store.Item{Key: k, Value: "value-" + k + "-123456", Sensitive: true})
 	}
 
-	_, _, msg := t10Fail(t, "n\n", "secrets", "delete", "A")
+	_, _, msg := t10Fail(t, "n\n", "secret", "delete", "A")
 	if !strings.Contains(msg, "aborted") || !e.hasItem("A") {
 		t.Errorf("answering n must keep the item (err %q)", msg)
 	}
-	_, _, msg = t10Fail(t, "\n", "secrets", "delete", "A")
+	_, _, msg = t10Fail(t, "\n", "secret", "delete", "A")
 	if !e.hasItem("A") {
 		t.Errorf("empty answer must default to no (err %q)", msg)
 	}
-	_, _, msg = t10Fail(t, "", "secrets", "delete", "A")
+	_, _, msg = t10Fail(t, "", "secret", "delete", "A")
 	if !e.hasItem("A") || !strings.Contains(msg, "--yes") {
 		t.Errorf("closed stdin must not delete and should mention --yes (err %q)", msg)
 	}
 
-	out, errs := t10Must(t, "y\n", "secrets", "delete", "A")
+	out, errs := t10Must(t, "y\n", "secret", "delete", "A")
 	if e.hasItem("A") {
 		t.Error("answering y did not delete")
 	}
@@ -416,17 +416,17 @@ func TestSecretsDelete(t *testing.T) {
 	if !strings.Contains(errs, "[y/N]") {
 		t.Errorf("prompt should show [y/N] on stderr, got %q", errs)
 	}
-	t10Must(t, "", "secrets", "delete", "B", "--yes")
+	t10Must(t, "", "secret", "delete", "B", "--yes")
 	if e.hasItem("B") {
 		t.Error("--yes did not delete")
 	}
-	out, _ = t10Must(t, "", "secrets", "delete", "C", "-y", "--json")
+	out, _ = t10Must(t, "", "secret", "delete", "C", "-y", "--json")
 	var res map[string]any
 	t10JSON(t, out, &res)
 	if res["deleted"] != true || res["key"] != "C" {
 		t.Errorf("json = %v", res)
 	}
-	_, _, msg = t10Fail(t, "", "secrets", "delete", "NOPE", "--yes")
+	_, _, msg = t10Fail(t, "", "secret", "delete", "NOPE", "--yes")
 	if !strings.Contains(msg, "not found") {
 		t.Errorf("error = %q", msg)
 	}
@@ -439,10 +439,10 @@ func TestSecretsHistoryAndRollback(t *testing.T) {
 	e := newT10Env(t)
 	vals := []string{"first-value-aaaaaa", "second-value-bbbbb", "third-value-cccccc"}
 	for _, v := range vals {
-		t10Must(t, "", "secrets", "set", "DB_PASSWORD", v)
+		t10Must(t, "", "secret", "set", "DB_PASSWORD", v)
 	}
 
-	out, errs := t10Must(t, "", "secrets", "history", "DB_PASSWORD")
+	out, errs := t10Must(t, "", "secret", "history", "DB_PASSWORD")
 	t10NoLeak(t, "history", vals, out, errs)
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 4 {
@@ -466,7 +466,7 @@ func TestSecretsHistoryAndRollback(t *testing.T) {
 	}
 
 	// JSON: masked values.
-	jout, _ := t10Must(t, "", "secrets", "history", "DB_PASSWORD", "--json")
+	jout, _ := t10Must(t, "", "secret", "history", "DB_PASSWORD", "--json")
 	t10NoLeak(t, "history --json", vals, jout)
 	var vs wire.Versions
 	t10JSON(t, jout, &vs)
@@ -476,7 +476,7 @@ func TestSecretsHistoryAndRollback(t *testing.T) {
 
 	// Security off shows the clear history.
 	t.Setenv("ENVPIN_SECURITY", "off")
-	out, _ = t10Must(t, "", "secrets", "history", "DB_PASSWORD")
+	out, _ = t10Must(t, "", "secret", "history", "DB_PASSWORD")
 	for _, v := range vals {
 		if !strings.Contains(out, v) {
 			t.Errorf("security off: %q missing from history:\n%s", v, out)
@@ -485,7 +485,7 @@ func TestSecretsHistoryAndRollback(t *testing.T) {
 	t.Setenv("ENVPIN_SECURITY", "")
 
 	// Rollback.
-	out, errs = t10Must(t, "", "secrets", "rollback", "DB_PASSWORD", "--version", "1")
+	out, errs = t10Must(t, "", "secret", "rollback", "DB_PASSWORD", "--version", "1")
 	if want := `Rolled back "DB_PASSWORD" to version 1 (now version 4) in workspace "dev".` + "\n"; out != want {
 		t.Errorf("rollback output = %q, want %q", out, want)
 	}
@@ -493,14 +493,14 @@ func TestSecretsHistoryAndRollback(t *testing.T) {
 	if it := e.item("DB_PASSWORD"); it.Value != vals[0] || it.Version != 4 {
 		t.Errorf("after rollback: value %q version %d", it.Value, it.Version)
 	}
-	jout, _ = t10Must(t, "", "secrets", "rollback", "DB_PASSWORD", "--version", "2", "--json")
+	jout, _ = t10Must(t, "", "secret", "rollback", "DB_PASSWORD", "--version", "2", "--json")
 	t10NoLeak(t, "rollback --json", vals, jout)
 
 	for _, args := range [][]string{
-		{"secrets", "rollback", "DB_PASSWORD"},
-		{"secrets", "rollback", "DB_PASSWORD", "--version", "0"},
-		{"secrets", "rollback", "DB_PASSWORD", "--version", "99"},
-		{"secrets", "rollback", "NOPE", "--version", "1"},
+		{"secret", "rollback", "DB_PASSWORD"},
+		{"secret", "rollback", "DB_PASSWORD", "--version", "0"},
+		{"secret", "rollback", "DB_PASSWORD", "--version", "99"},
+		{"secret", "rollback", "NOPE", "--version", "1"},
 	} {
 		if _, _, msg := t10Fail(t, "", args...); msg == "" {
 			t.Errorf("%v: empty error", args)
@@ -513,12 +513,12 @@ func TestSecretsSubcommandRegistryIsUsed(t *testing.T) {
 	t.Cleanup(func() { secretsSubRegistry = old })
 	registerSecretsSub(func() *cobra.Command { return &cobra.Command{Use: "t11probe", Run: func(*cobra.Command, []string) {}} })
 	root := NewRootCmd()
-	secrets, _, err := root.Find([]string{"secrets", "t11probe"})
+	secrets, _, err := root.Find([]string{"secret", "t11probe"})
 	if err != nil || secrets.Name() != "t11probe" {
 		t.Fatalf("secrets subcommand from registry not attached: %v", err)
 	}
 	for _, name := range []string{"set", "get", "delete", "history", "rollback"} {
-		if c, _, err := root.Find([]string{"secrets", name}); err != nil || c.Name() != name {
+		if c, _, err := root.Find([]string{"secret", name}); err != nil || c.Name() != name {
 			t.Errorf("secrets %s missing", name)
 		}
 	}

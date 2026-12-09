@@ -53,7 +53,7 @@ try {
     Rn 'status' { ep status }
     Rn 'status --json' { ep status --json }
     Rn 'show version' { ep show version }
-    Rn 'set DB_PASSWORD s3cr3t-value --tag backend' { ep secrets set DB_PASSWORD s3cr3t-value --tag backend }
+    Rn 'set DB_PASSWORD s3cr3t-value --tag backend' { ep secret set DB_PASSWORD s3cr3t-value --tag backend }
     Rn 'load --tag backend' { ep load --tag backend }
     "DB_PASSWORD in this shell: $($env:DB_PASSWORD)"
     Rn 'unload' { ep unload }
@@ -77,24 +77,24 @@ try {
     Rn 'workspace list' { ep workspace list }
     Rn 'workspace select dev' { ep workspace select dev }
     Rn 'workspace delete old' { ep workspace delete old }
-    ep workspace new old | Out-Null; ep -w old secrets set K1 abcdefghijkl | Out-Null
+    ep workspace new old | Out-Null; ep -w old secret set K1 abcdefghijkl | Out-Null
     Rn 'workspace delete old (non-empty)' { ep workspace delete old }
     Rn 'workspace delete old --force' { ep workspace delete old --force }
     Rn '-w staging show --type secret' { ep -w staging show --type secret }
     '=== secrets'
-    Rn 'secrets set DB_PASSWORD (piped = prompt)' { 'prompt-value-123' | ep secrets set DB_PASSWORD }
-    Rn 'secrets set LOG_LEVEL debug --plain --tag backend' { ep secrets set LOG_LEVEL debug --plain --tag backend }
-    Rn 'secrets set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key"' { 'long-api-value-1' | ep secrets set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key" }
-    Rn 'secrets set DB_PASSWORD v2' { 'prompt-value-456' | ep secrets set DB_PASSWORD }
-    Rn 'secrets get DB_PASSWORD / LOG_LEVEL' { ep secrets get DB_PASSWORD; ep secrets get LOG_LEVEL }
-    Rn 'secrets history' { ep secrets history DB_PASSWORD }
-    Rn 'secrets rollback --version 2' { ep secrets rollback DB_PASSWORD --version 2 }
-    Rn 'secrets rollback (no --version)' { ep secrets rollback DB_PASSWORD }
-    Rn 'secrets get NOPE; if ($LASTEXITCODE -ne 0) {...} (cli.md powershell fence)' { ep secrets get NOPE; if ($LASTEXITCODE -ne 0) { Write-Error "envpin failed" } }
-    ep secrets set OLD_KEY abcdefghijkl | Out-Null
-    Rn 'secrets delete OLD_KEY (piped y)' { 'y' | ep secrets delete OLD_KEY }
-    ep secrets set OLD_KEY abcdefghijkl | Out-Null
-    Rn 'secrets delete OLD_KEY --yes' { ep secrets delete OLD_KEY --yes }
+    Rn 'secret set DB_PASSWORD (piped = prompt)' { 'prompt-value-123' | ep secret set DB_PASSWORD }
+    Rn 'secret set LOG_LEVEL debug --plain --tag backend' { ep secret set LOG_LEVEL debug --plain --tag backend }
+    Rn 'secret set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key"' { 'long-api-value-1' | ep secret set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key" }
+    Rn 'secret set DB_PASSWORD v2' { 'prompt-value-456' | ep secret set DB_PASSWORD }
+    Rn 'secret get DB_PASSWORD / LOG_LEVEL' { ep secret get DB_PASSWORD; ep secret get LOG_LEVEL }
+    Rn 'secret history' { ep secret history DB_PASSWORD }
+    Rn 'secret rollback --version 2' { ep secret rollback DB_PASSWORD --version 2 }
+    Rn 'secret rollback (no --version)' { ep secret rollback DB_PASSWORD }
+    Rn 'secret get NOPE; if ($LASTEXITCODE -ne 0) {...} (cli.md powershell fence)' { ep secret get NOPE; if ($LASTEXITCODE -ne 0) { Write-Error "envpin failed" } }
+    ep secret set OLD_KEY abcdefghijkl | Out-Null
+    Rn 'secret delete OLD_KEY (piped y)' { 'y' | ep secret delete OLD_KEY }
+    ep secret set OLD_KEY abcdefghijkl | Out-Null
+    Rn 'secret delete OLD_KEY --yes' { ep secret delete OLD_KEY --yes }
     Rn 'show / --type --tag / --search' { ep show; ep show --type secret --tag backend; ep show --search db }
     Rn 'show --json' { ep show --json | Select-Object -First 10 }
     '=== notes (fake editor; doc form with quoted path containing spaces)'
@@ -123,13 +123,13 @@ try {
     Rn 'security' { ep security }
     Rn 'security off --yes' { ep security off --yes }
     "ENVPIN_SECURITY=$($env:ENVPIN_SECURITY)"
-    Rn 'secrets get API_KEY while off' { ep secrets get API_KEY }
+    Rn 'secret get API_KEY while off' { ep secret get API_KEY }
     Rn 'security on' { ep security on }
     "ENVPIN_SECURITY=$($env:ENVPIN_SECURITY)"
     '=== run'
     Rn 'run -- npm test (npm.cmd stub)' { ep run -- npm test }
     Rn 'run --tag backend -- go run ./cmd/api [go not stubbed; real go is on PATH: skipped]' { 'skipped' }
-    ep workspace new staging | Out-Null; ep -w ai-agent secrets set X1 abcdefghijkl --tag backend | Out-Null; ep -w ai-agent secrets set X2 abcdefghijkl --tag backend --tag stripe | Out-Null
+    ep workspace new staging | Out-Null; ep -w ai-agent secret set X1 abcdefghijkl --tag backend | Out-Null; ep -w ai-agent secret set X2 abcdefghijkl --tag backend --tag stripe | Out-Null
     Rn 'run -w ai-agent --tag backend --tag stripe -- deploy --dry-run (./deploy.sh is bash only: deploy.cmd stub)' { ep run -w ai-agent --tag backend --tag stripe -- deploy --dry-run }
     Rn 'run without --' { ep run --tag backend npm test }
     '=== import / export'
@@ -174,14 +174,14 @@ try {
     ep user add ai-agent2 | Out-Null; ep user grant ai-agent2 ai-agent --read | Out-Null
     $tj = ep token create --user ai-agent2 --workspace ai-agent --run-only --ttl 24h --label agent2 --json | Out-String
     $ro = [regex]::Match($tj, 'epk_[A-Za-z0-9_-]+').Value
-    ep -w ai-agent secrets set DB_PASSWORD pw-value-12345 | Out-Null
+    ep -w ai-agent secret set DB_PASSWORD pw-value-12345 | Out-Null
     $save = @{ H = $env:HOME; U = $env:USERPROFILE; A = $env:APPDATA }
     $ah = Join-Path $Root 'agenthome'; New-Item -ItemType Directory -Force (Join-Path $ah 'AppData') | Out-Null
     $env:HOME = $ah; $env:USERPROFILE = $ah; $env:APPDATA = Join-Path $ah 'AppData'
     $env:ENVPIN_SERVER = "http://127.0.0.1:$Port"
     $env:ENVPIN_TOKEN = $ro; $env:ENVPIN_WORKSPACE = 'ai-agent'
     Rn "agent: `$env:ENVPIN_TOKEN / ENVPIN_WORKSPACE; ep run --tag backend -- npm test" { ep run --tag backend -- npm test }
-    Rn 'agent: secrets get forbidden' { ep secrets get DB_PASSWORD }
+    Rn 'agent: secret get forbidden' { ep secret get DB_PASSWORD }
     Rn 'agent: run echo secret redacted' { ep run -- cmd /c "echo %DB_PASSWORD%" }
     Remove-Item Env:ENVPIN_WORKSPACE
     Rn 'agent: no ENVPIN_WORKSPACE (README: workspace not found)' { ep run --tag backend -- npm test }

@@ -68,7 +68,7 @@ for k in sorted(real):
     if kk in ("completion",) or True:
         pass
     # leaf-or-group command documented?
-    ALIAS = {"secrets load": "load", "secrets unload": "unload"}
+    ALIAS = {"secret load": "load", "secret unload": "unload"}
     if kk in ALIAS: kk2 = ALIAS[kk]
     elif kk in ("security off", "security on", "security status"): kk2 = "security"
     else: kk2 = kk

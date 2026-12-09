@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 
+	"github.com/kernelv5/envpin/internal/version"
 	"github.com/spf13/cobra"
 )
 
@@ -44,6 +46,9 @@ func NewRootCmd() *cobra.Command {
 	root.PersistentFlags().StringVarP(&global.Workspace, "workspace", "w", "", "workspace to use for this call (overrides the selected one)")
 	root.PersistentFlags().BoolVar(&global.Verbose, "verbose", false, "more detail (never prints secret values)")
 	root.CompletionOptions.HiddenDefaultCmd = true
+	// `ep --version` prints this program's version only; `ep show version` also asks the server.
+	root.Version = version.Version
+	root.SetVersionTemplate("envpin {{.Version}} (" + runtime.GOOS + "/" + runtime.GOARCH + ")\n")
 	for _, fn := range registry {
 		root.AddCommand(fn())
 	}

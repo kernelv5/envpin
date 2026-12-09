@@ -79,7 +79,7 @@ markall='for k in H_QUOTES H_HOME H_CMD H_NL H_TRAILNL H_SPACES H_SMART H_PCT H_
 echo "=== shell=$SH"
 rm -f /tmp/t11qa_pwn /tmp/t11qa_pwn2 /tmp/t11qa_pwn3
 # 1 no hook
-for c in "load" "unload" "security off" "security on" "secrets load"; do
+for c in "load" "unload" "security off" "security on" "secret load"; do
   env -u ENVPIN_HOOK ENVPIN_SERVER="$BASE" ENVPIN_TOKEN="$TOKEN" ENVPIN_CLIENT_CONFIG="$WORK/none.yaml" HOME="$WORK/home" "$BIN/ep" -w dev $c >"$WORK/o" 2>"$WORK/e" </dev/null; rc=$?
   [ $rc -ne 0 ] && grep -q 'shell init' "$WORK/e" && grep -q 'ep run' "$WORK/e" && [ ! -s "$WORK/o" ]
   chk "nohook[$c]: explains hook + ep run, rc!=0, no stdout" $? "rc=$rc $(cat $WORK/e)"
@@ -128,7 +128,7 @@ runcase 'ep load --tag big; M RC $?; M BL "$(val BIGV | wc -c | tr -d " ")"; M S
 runcase 'ep load --tag bud; M RC $?; n=0; for k in 00 01 02 03 04 05 06 07 08 09 10 11 12 13; do [ -n "$(val BUD_$k | tr -d U,N,S,E,T)" ] 2>/dev/null; done; M ENVSZ "$(env | wc -c | tr -d " ")"; /bin/true && M TRUE ok; /bin/ls / >/dev/null && M LS ok; M LOADED "$(val ENVPIN_LOADED)"'
 { [ "$(m TRUE)" = ok ] && [ "$(m LS)" = ok ] && [ "$(m ENVSZ)" -lt 1100000 ] && printf '%s\n' "$CERR" | grep -q 'budget'; }; chk "aggregate env budget: some skipped with warning, env < 1.05MB, commands still start" $? "envsz=$(m ENVSZ) err=$(printf '%s' "$CERR" | cut -c1-200)"
 # 7 security
-runcase 'M S0 "$(val ENVPIN_SECURITY)"; ep security; ep secrets get H_HOME; ep secrets get A_ONLY; ep secrets get LOG_LEVEL; ep security off; M RCN $?; M SECN "$(val ENVPIN_SECURITY)"' 'n
+runcase 'M S0 "$(val ENVPIN_SECURITY)"; ep security; ep secret get H_HOME; ep secret get A_ONLY; ep secret get LOG_LEVEL; ep security off; M RCN $?; M SECN "$(val ENVPIN_SECURITY)"' 'n
 '
 chk "security off + n: warning, masked, rc!=0" $([ "$(m RCN)" != 0 ] && [ "$(m SECN)" = UNSET ] && printf '%s\n' "$CERR" | grep -q WARNING; echo $?) "rc=$(m RCN) sec=$(m SECN) $CERR"
 printf '%s\n' "$COUT" | grep -qx '$HOM\*\*\*\*\*\*\*\*' && printf '%s\n' "$COUT" | grep -qx '\*\*\*\*\*\*\*\*' && printf '%s\n' "$COUT" | grep -qx 'debug'; chk "masking: first4+8 stars; <12 fully masked; plain clear" $? "$COUT"
@@ -137,24 +137,24 @@ runcase 'ep security off; M SECE "$(val ENVPIN_SECURITY)"' '
 runcase 'ep security off; M SECM "$(val ENVPIN_SECURITY)"' 'maybe
 '; chk "security off + maybe: stays masked" $([ "$(m SECM)" = UNSET ]; echo $?) ""
 len0=$(wc -c < "$ALLOUT")
-runcase 'ep security off; M RCY $?; M SECY "$(val ENVPIN_SECURITY)"; M EXPORTED "$(env | grep -c "^ENVPIN_SECURITY=off")"; ep secrets get A_ONLY; ep secrets get H_PCT; ep show --tag a --type secret; ep security on; M SECZ "$(val ENVPIN_SECURITY)"; ep secrets get A_ONLY' 'y
+runcase 'ep security off; M RCY $?; M SECY "$(val ENVPIN_SECURITY)"; M EXPORTED "$(env | grep -c "^ENVPIN_SECURITY=off")"; ep secret get A_ONLY; ep secret get H_PCT; ep show --tag a --type secret; ep security on; M SECZ "$(val ENVPIN_SECURITY)"; ep secret get A_ONLY' 'y
 '
 head -c "$len0" "$ALLOUT" > "$ALLOUT.tmp"; mv "$ALLOUT.tmp" "$ALLOUT"
 chk "security off + y (piped stdin): ENVPIN_SECURITY=off, rc 0, warning" $([ "$(m SECY)" = off ] && [ "$(m RCY)" = 0 ] && printf '%s\n' "$CERR" | grep -q WARNING; echo $?) "sec=$(m SECY) $CERR"
 printf '%s\n' "$COUT" | grep -qx 'plain-a' && printf '%s\n' "$COUT" | grep -qxF '%PATH% $env:PATH %~dp0 100% ^ \ \\ \n'; chk "after off: get/show print clear values" $? "$COUT"
 chk "security on restores masking" $([ "$(m SECZ)" = UNSET ] && [ "$(printf '%s\n' "$COUT" | tail -1)" = '********' ]; echo $?) "$COUT"
 runcase 'ep security off --yes; M SECQ "$(val ENVPIN_SECURITY)"'; chk "--yes skips the prompt" $([ "$(m SECQ)" = off ]; echo $?) "$CERR"
-runcase 'M NEWSEC "$(val ENVPIN_SECURITY)"; ep secrets get A_ONLY'; chk "a NEW shell starts masked" $([ "$(m NEWSEC)" = UNSET ] && printf '%s\n' "$COUT" | grep -qx '\*\*\*\*\*\*\*\*'; echo $?) "$COUT"
+runcase 'M NEWSEC "$(val ENVPIN_SECURITY)"; ep secret get A_ONLY'; chk "a NEW shell starts masked" $([ "$(m NEWSEC)" = UNSET ] && printf '%s\n' "$COUT" | grep -qx '\*\*\*\*\*\*\*\*'; echo $?) "$COUT"
 # 8 pass-through
-runcase 'ep show version >/dev/null; M V $?; ep secrets get NOPE_NOPE 2>/dev/null; M NF $?; ep nosuchcmd 2>/dev/null; M BAD $?; M GETOUT "$(ep secrets get LOG_LEVEL)"; M J "$(ep --json show --type secret | python3 -c "import json,sys;print(len(json.load(sys.stdin)))")"'
+runcase 'ep show version >/dev/null; M V $?; ep secret get NOPE_NOPE 2>/dev/null; M NF $?; ep nosuchcmd 2>/dev/null; M BAD $?; M GETOUT "$(ep secret get LOG_LEVEL)"; M J "$(ep --json show --type secret | python3 -c "import json,sys;print(len(json.load(sys.stdin)))")"'
 chk "pass-through: exit codes 0/non-0/non-0, stdout capture, --json piping" $([ "$(m V)" = 0 ] && [ "$(m NF)" != 0 ] && [ "$(m BAD)" != 0 ] && [ "$(m GETOUT)" = debug ] && [ "$(m J)" -gt 0 ]; echo $?) "$(printf '%s\n' "$COUT") $CERR"
 runcase 'ep run --tag a --tag b -- sh -c "echo \$H_DASH"; M R1 $?; ep run --tag a --tag b sh -c "echo \$H_DASH"; M R2 $?; ep run --tag a sh -c "exit 7"; M R3 $?; ep run --tag a -- sh -c "exit 4"; M R4 $?; ep run --tag a -- echo -x --y -z; printf "one\ntwo\n" | ep run --tag a -- grep two; M R5 $?'
 { [ "$(m R1)" = 0 ] && [ "$(m R2)" = 0 ] && [ "$(m R3)" = 7 ] && [ "$(m R4)" = 4 ] && [ "$(m R5)" = 0 ] && printf '%s\n' "$COUT" | grep -q '\[REDACTED:H_DASH\]' && printf '%s\n' "$COUT" | grep -qx -- '-x --y -z' && ! printf '%s' "$COUT" | grep -q -- '-rf --force' && printf '%s\n' "$COUT" | grep -qx two; }; chk "run with and without --; exit codes; redaction; child flags; stdin" $? "$COUT | $CERR"
 # 9 piped stdin
-runcase 'printf "pipe-value-1\n" | ep secrets set QA_PIPE; M RC $?'
+runcase 'printf "pipe-value-1\n" | ep secret set QA_PIPE; M RC $?'
 v=$(curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/workspaces/dev/items/QA_PIPE" | python3 -c "import json,sys;print(json.load(sys.stdin)['value'],end='')")
 chk "piped stdin: set stores exact value" $([ "$v" = pipe-value-1 ]; echo $?) "stored=$v"
-runcase 'printf "y\n" | ep secrets delete QA_PIPE; M RC $?'
+runcase 'printf "y\n" | ep secret delete QA_PIPE; M RC $?'
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$BASE/api/v1/workspaces/dev/items/QA_PIPE"); chk "piped stdin: y deletes" $([ "$code" = 404 ]; echo $?) "http=$code"
 # 10 leak scan
 if grep -qE "pwned|expired-value-zzz|it's a|plain-b|pv-tok|pv-ld|touch /tmp" "$ALLOUT"; then chk "no secret value text on any stdout/stderr (outside security-off cases)" 1 "$(grep -oE "pwned|expired-value-zzz|it's a|plain-b|pv-tok|pv-ld|touch /tmp" "$ALLOUT" | sort -u | tr '\n' ,)"; else chk "no secret value text on any stdout/stderr (outside security-off cases)" 0 ""; fi

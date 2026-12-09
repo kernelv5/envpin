@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- `ep --version` prints the version of the `ep` program without contacting a server.
 - `ep uninstall`: removes the server's auto-start and the program in one step and keeps the
   data. `ep uninstall --purge` also deletes every secret, the master key, the configuration
   and the saved login, after you type the word `purge`. `--dry-run` lists what would be
@@ -24,8 +25,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `ep configure` only, in place of `ep configure --yes` followed by `ep login`.
 - The "cannot reach a server" error of `ep configure` points to `ep server status`.
 - The command for secrets is now `ep secret` (`ep secret set`, `ep secret get`, ...), since each
-  call handles one secret. `ep secrets` still works as an alias. The documentation uses
-  `ep secret`.
+  call handles one secret. **Breaking:** `ep secrets` is no longer accepted; replace it with
+  `ep secret` in your scripts (`ep load` and `ep unload` are unchanged).
+- The shell hook's internal variables use the `__ep_` prefix instead of the old `__et_`.
+- The Windows service and the Linux systemd unit are described as "envpin server".
 - The installers' first-run steps and the README quick start now point to `ep import .env` for
   bringing in an existing `.env` file.
 - The README's first run is now a numbered step-by-step guide: each step gives the command, what

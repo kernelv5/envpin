@@ -3,7 +3,7 @@
 . "$(dirname "$0")/fa-lib.sh"; fa_init
 fa_start_server
 ep workspace new ai-agent >/dev/null; ep user add ai-agent >/dev/null; ep user grant ai-agent ai-agent --read >/dev/null
-printf 'sv-1234567\n' | ep -w ai-agent secrets set STRIPE_KEY --tag stripe >/dev/null 2>&1
+printf 'sv-1234567\n' | ep -w ai-agent secret set STRIPE_KEY --tag stripe >/dev/null 2>&1
 AT=$(ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label x 2>&1 | grep -o 'epk_[A-Za-z0-9_-]*' | head -1)
 rm -f "$HOME/.envpin/config.yaml"
 printf '127.0.0.1\n%s\n' $PORT | ep configure >/dev/null 2>&1

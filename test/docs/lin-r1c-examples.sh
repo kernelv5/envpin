@@ -27,19 +27,19 @@ ep ping | head -2
 export ENVPIN_TOKEN=$TOK
 for n in dev staging ai-agent old; do ep workspace new $n >/dev/null; done
 ep workspace select dev; ep workspace show; ep workspace list
-ep workspace delete old; ep -w staging secrets set K1 abcdefghijkl >/dev/null; ep workspace delete staging; ep workspace delete staging --force
+ep workspace delete old; ep -w staging secret set K1 abcdefghijkl >/dev/null; ep workspace delete staging; ep workspace delete staging --force
 ep workspace delete default
-hdr "secrets set / get / history / rollback / delete"
-printf 'prompt-value-123\n' | ep secrets set DB_PASSWORD
-ep secrets set LOG_LEVEL debug --plain --tag backend
-ep secrets set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key" <<< 'long-api-value-1'
-printf 'prompt-value-456\n' | ep secrets set DB_PASSWORD >/dev/null
-ep secrets get DB_PASSWORD; ep secrets get LOG_LEVEL
-ep secrets history DB_PASSWORD
-ep secrets rollback DB_PASSWORD --version 1
-ep secrets rollback DB_PASSWORD; echo "exit=$? (no --version)"
-ep secrets set OLD_KEY abcdefghijkl >/dev/null; ep secrets delete OLD_KEY --yes
-ep secrets set OLD2 abcdefghijkl >/dev/null; echo n | ep secrets delete OLD2; echo "exit=$?"
+hdr "secret set / get / history / rollback / delete"
+printf 'prompt-value-123\n' | ep secret set DB_PASSWORD
+ep secret set LOG_LEVEL debug --plain --tag backend
+ep secret set API_KEY --tag backend --expires 2027-01-31 --desc "Stripe live key" <<< 'long-api-value-1'
+printf 'prompt-value-456\n' | ep secret set DB_PASSWORD >/dev/null
+ep secret get DB_PASSWORD; ep secret get LOG_LEVEL
+ep secret history DB_PASSWORD
+ep secret rollback DB_PASSWORD --version 1
+ep secret rollback DB_PASSWORD; echo "exit=$? (no --version)"
+ep secret set OLD_KEY abcdefghijkl >/dev/null; ep secret delete OLD_KEY --yes
+ep secret set OLD2 abcdefghijkl >/dev/null; echo n | ep secret delete OLD2; echo "exit=$?"
 hdr "generate"
 ep generate | wc -c; ep generate --length 48 --symbols | wc -c; ep generate --save DB_PASSWORD; ep generate --length 7; ep generate --length 129
 hdr "show examples"
@@ -61,7 +61,7 @@ hdr "no VISUAL/EDITOR, no terminal: default vi (doc only says Notepad is refused
 ep notes add viTest < /dev/null; echo "exit=$?"
 hdr "user / token as written"
 ep user add ai-agent; ep user add alice --password <<< 'alice-web-pass-1' ; ep user grant ai-agent ai-agent --read; ep user list
-ep -w ai-agent secrets set DB_PASSWORD agent-db-secret-9 --tag backend >/dev/null
+ep -w ai-agent secret set DB_PASSWORD agent-db-secret-9 --tag backend >/dev/null
 ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop" | sed 's/epk_[A-Za-z0-9_-]*/epk_R/'
 ep token create --user alice --workspace dev --read-only --label ci | sed 's/epk_[A-Za-z0-9_-]*/epk_R/'
 ep token list
@@ -76,7 +76,7 @@ ep load; ep load --tag backend --tag postgres; ep -w dev load --verbose
 ep unload
 ep run --tag backend -- sh -c 'echo lvl=\$LOG_LEVEL'
 ep run --tag backend sh -c 'echo nodash lvl=\$LOG_LEVEL'
-ep security; ep security off --yes; ep secrets get DB_PASSWORD | cut -c1-6; ep security on
+ep security; ep security off --yes; ep secret get DB_PASSWORD | cut -c1-6; ep security on
 INNER
 echo "--- $SH"; $SH "$T/h-$SH.sh" 2>&1
 done

@@ -14,19 +14,19 @@ function C($label, [scriptblock]$b, $stdin = $null) {
   $o | ForEach-Object { "$_" } | Out-Host
   Write-Host "rc=$rc"
 }
-C 'secrets set DB_PASSWORD (quick start)' { $input | ep secrets set DB_PASSWORD qs-value --tag backend }
+C 'secret set DB_PASSWORD (quick start)' { $input | ep secret set DB_PASSWORD qs-value --tag backend }
 C 'workspace new staging' { ep workspace new staging }
 C 'workspace select staging' { ep workspace select staging }
 C 'workspace list' { ep workspace list }
-C 'secrets set API_KEY (stdin value)' { $input | ep secrets set API_KEY --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key" } 'sk-live-abcdef123456'
-C 'secrets set LOG_LEVEL debug --plain' { ep secrets set LOG_LEVEL debug --plain --tag backend }
-C 'secrets get API_KEY' { ep secrets get API_KEY }
-C 'secrets get LOG_LEVEL' { ep secrets get LOG_LEVEL }
-C 'secrets history API_KEY (1 version)' { ep secrets history API_KEY }
-C 'secrets rollback API_KEY --version 2 (only 1 version)' { ep secrets rollback API_KEY --version 2 }
-C 'secrets set API_KEY again (v2)' { $input | ep secrets set API_KEY --tag backend --tag stripe } 'sk-live-second'
-C 'secrets rollback API_KEY --version 2' { ep secrets rollback API_KEY --version 2 }
-C 'secrets history API_KEY' { ep secrets history API_KEY }
+C 'secret set API_KEY (stdin value)' { $input | ep secret set API_KEY --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key" } 'sk-live-abcdef123456'
+C 'secret set LOG_LEVEL debug --plain' { ep secret set LOG_LEVEL debug --plain --tag backend }
+C 'secret get API_KEY' { ep secret get API_KEY }
+C 'secret get LOG_LEVEL' { ep secret get LOG_LEVEL }
+C 'secret history API_KEY (1 version)' { ep secret history API_KEY }
+C 'secret rollback API_KEY --version 2 (only 1 version)' { ep secret rollback API_KEY --version 2 }
+C 'secret set API_KEY again (v2)' { $input | ep secret set API_KEY --tag backend --tag stripe } 'sk-live-second'
+C 'secret rollback API_KEY --version 2' { ep secret rollback API_KEY --version 2 }
+C 'secret history API_KEY' { ep secret history API_KEY }
 C 'show --type secret --tag backend' { ep show --type secret --tag backend }
 C 'show --search db' { ep show --search db }
 C 'load --tag backend --tag postgres' { ep load --tag backend --tag postgres }
@@ -36,7 +36,7 @@ C 'unload' { ep unload }
 "LOG_LEVEL=[$env:LOG_LEVEL] API_KEY=[$env:API_KEY]"
 C 'run --tag backend -- npm test' { ep run --tag backend -- npm test }
 C 'security off (answer y)' { $input | ep security off } 'y'
-C 'secrets get API_KEY (security off)' { ep secrets get API_KEY }
+C 'secret get API_KEY (security off)' { ep secret get API_KEY }
 C 'security on' { ep security on }
 C 'copy DB_PASSWORD (still in staging, as README sequence)' { ep copy DB_PASSWORD }
 C 'copy API_KEY' { ep copy API_KEY }

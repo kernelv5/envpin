@@ -73,7 +73,7 @@ bash -c 'eval "$(ep shell init bash)"; echo y | ep security off; echo "SEC=${ENV
 bash -c 'eval "$(ep shell init bash)"; x=$(ep load --tag lim 2>&1 | head -c 200); echo "after \$(...) T_01 set? ${T_01:+yes}"' 2>&1 | cut -c1-300
 zsh -c 'eval "$(ep shell init zsh)"; echo y | ep security off; echo "zsh SEC=${ENVPIN_SECURITY-unset}"' 2>&1
 hdr "A4 MCP run_with_secrets ~3MB stdout + ~3MB stderr"
-ep workspace new mcpws >/dev/null; printf '%s' 'mcp-secret-value-77' | ep -w mcpws secrets set DB_PASSWORD >/dev/null
+ep workspace new mcpws >/dev/null; printf '%s' 'mcp-secret-value-77' | ep -w mcpws secret set DB_PASSWORD >/dev/null
 curl -s -X POST "http://127.0.0.1:$PORT/mcp" -H "$H" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
  -d "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"run_with_secrets\",\"arguments\":{\"command\":\"sh $T/gen.sh\",\"workspace\":\"mcpws\",\"timeout_s\":60}}}" > "$T/mcp.out"
 python3 - "$T/mcp.out" <<'PY'

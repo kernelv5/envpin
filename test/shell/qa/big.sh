@@ -6,7 +6,7 @@ unset ENVPIN_SECURITY ENVPIN_LOADED
 eval "$(ep shell init bash)"
 for n in 100000 200000 1000000; do
   head -c $n /dev/zero | tr '\0' 'x' > /tmp/qa11/big.txt
-  rc=0; command ep -w dev secrets set QA_BIG --tag big < /tmp/qa11/big.txt >/tmp/qa11/big.out 2>&1 || rc=$?
+  rc=0; command ep -w dev secret set QA_BIG --tag big < /tmp/qa11/big.txt >/tmp/qa11/big.out 2>&1 || rc=$?
   echo "set QA_BIG ($n bytes): rc=$rc $(head -c 150 /tmp/qa11/big.out)"
   if [ $rc -eq 0 ]; then
     ep -w dev load --tag big >/tmp/qa11/big.out2 2>&1; head -3 /tmp/qa11/big.out2
@@ -15,7 +15,7 @@ for n in 100000 200000 1000000; do
     /bin/true; echo "after load: /bin/true rc=$?"
     ep unload >/tmp/qa11/big.out2 2>&1; head -2 /tmp/qa11/big.out2
   fi
-  command ep -w dev secrets delete QA_BIG --yes >/dev/null 2>&1
+  command ep -w dev secret delete QA_BIG --yes >/dev/null 2>&1
 done
 echo "--- unload vs pre-existing variable"
 export AB_PCT=precious-original

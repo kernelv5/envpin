@@ -7,9 +7,9 @@ function ReadT($p) { $x = $null; if (Test-Path $p) { $x = Get-Content $p -Raw };
 function Cmdlines { Get-CimInstance Win32_Process | % { $_.CommandLine } | ? { $_ } }
 try {
   $SECRET = "CLIPSECRET-s3cret-Value-12345"
-  $null = EnvCli @("secrets","set","CLIP_KEY",$SECRET,"--tag","t")
-  $null = EnvCli @("secrets","set","CLIP_HOSTILE","pa'ss`"w`$HOME``x`r`nline2 ü日本😀 &|<>") 
-  $null = EnvCli @("secrets","set","CLIP_PLAIN","plainvalue","--plain")
+  $null = EnvCli @("secret","set","CLIP_KEY",$SECRET,"--tag","t")
+  $null = EnvCli @("secret","set","CLIP_HOSTILE","pa'ss`"w`$HOME``x`r`nline2 ü日本😀 &|<>") 
+  $null = EnvCli @("secret","set","CLIP_PLAIN","plainvalue","--plain")
   $before = Get-Clipboard -Raw -ea SilentlyContinue; "  clipboard before: [$before]"
   Set-Clipboard -Value "user-original"
 
@@ -53,10 +53,10 @@ try {
   $r = EnvCli @("copy","CLIP_PLAIN"); Check "copy plain item" ((Get-Clipboard -Raw).Trim() -ceq "plainvalue")
   $r = EnvCli @("copy","NOPE_KEY"); Check "copy missing key friendly, clipboard untouched" ($r.Code -ne 0 -and (Get-Clipboard -Raw).Trim() -ceq "plainvalue"); "  copy missing: $($r.Err.Trim())"
   $r = EnvCli @("copy"); Check "copy no args -> error" ($r.Code -ne 0)
-  $null = EnvCli @("secrets","set","CLIP_EXP","expiredvalue1234","--expires","2020-01-01")
+  $null = EnvCli @("secret","set","CLIP_EXP","expiredvalue1234","--expires","2020-01-01")
   $r = EnvCli @("copy","CLIP_EXP"); Check "copy expired warns" ($r.Err -match 'expired' -and $r.Code -eq 0) $r.Err
   $r = EnvCli @("copy","CLIP_KEY","-w","nosuch"); Check "copy nonexistent workspace" ($r.Code -ne 0); "  $($r.Err.Trim())"
-  $null = EnvCli @("workspace","new","dev"); $null = EnvCli @("secrets","set","DEVCLIP","devclipvalue123","-w","dev")
+  $null = EnvCli @("workspace","new","dev"); $null = EnvCli @("secret","set","DEVCLIP","devclipvalue123","-w","dev")
   $r = EnvCli @("copy","DEVCLIP","-w","dev"); Check "copy --workspace dev" ($r.Code -eq 0 -and (Get-Clipboard -Raw).Trim() -ceq "devclipvalue123")
   $r = EnvCli @("copy","DEVCLIP"); Check "copy wrong workspace -> not found" ($r.Code -ne 0)
   # security off irrelevant: copy always clear value

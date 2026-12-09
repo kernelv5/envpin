@@ -39,24 +39,24 @@ for n in dev ai-agent old; do ep workspace new $n > /dev/null; done
 xx "workspace list" - ep workspace list
 xx "workspace select dev" - ep workspace select dev
 xx "workspace delete old (empty)" - ep workspace delete old
-ep workspace new old >/dev/null; ep -w old secrets set K1 abcdefghijkl >/dev/null
+ep workspace new old >/dev/null; ep -w old secret set K1 abcdefghijkl >/dev/null
 xx "workspace delete old (non-empty, no --force: expect refuse)" - ep workspace delete old
 xx "workspace delete old --force" - ep workspace delete old --force
 xx "global: ep -w staging show --type secret" - ep -w staging show --type secret
 hdr "secrets"
-xx "secrets set DB_PASSWORD (prompt)" "prompt-value-123\n" ep secrets set DB_PASSWORD
-xx "secrets set LOG_LEVEL debug --plain --tag backend" - ep secrets set LOG_LEVEL debug --plain --tag backend
-xx "secrets set API_KEY ... (stdin value)" "long-api-value-1\n" ep secrets set API_KEY --tag backend --expires 2027-01-31 --desc '"Stripe live key"'
-xx "secrets set DB_PASSWORD again (v2)" "prompt-value-456\n" ep secrets set DB_PASSWORD
-xx "secrets get DB_PASSWORD" - ep secrets get DB_PASSWORD
-xx "secrets get LOG_LEVEL" - ep secrets get LOG_LEVEL
-xx "secrets history DB_PASSWORD" - ep secrets history DB_PASSWORD
-xx "secrets rollback DB_PASSWORD --version 2" - ep secrets rollback DB_PASSWORD --version 2
-xx "secrets rollback (no --version: expect error)" - ep secrets rollback DB_PASSWORD
-ep secrets set OLD_KEY abcdefghijkl >/dev/null
-xx "secrets delete OLD_KEY (confirm y)" "y\n" ep secrets delete OLD_KEY
-ep secrets set OLD_KEY abcdefghijkl >/dev/null
-xx "secrets delete OLD_KEY --yes" - ep secrets delete OLD_KEY --yes
+xx "secret set DB_PASSWORD (prompt)" "prompt-value-123\n" ep secret set DB_PASSWORD
+xx "secret set LOG_LEVEL debug --plain --tag backend" - ep secret set LOG_LEVEL debug --plain --tag backend
+xx "secret set API_KEY ... (stdin value)" "long-api-value-1\n" ep secret set API_KEY --tag backend --expires 2027-01-31 --desc '"Stripe live key"'
+xx "secret set DB_PASSWORD again (v2)" "prompt-value-456\n" ep secret set DB_PASSWORD
+xx "secret get DB_PASSWORD" - ep secret get DB_PASSWORD
+xx "secret get LOG_LEVEL" - ep secret get LOG_LEVEL
+xx "secret history DB_PASSWORD" - ep secret history DB_PASSWORD
+xx "secret rollback DB_PASSWORD --version 2" - ep secret rollback DB_PASSWORD --version 2
+xx "secret rollback (no --version: expect error)" - ep secret rollback DB_PASSWORD
+ep secret set OLD_KEY abcdefghijkl >/dev/null
+xx "secret delete OLD_KEY (confirm y)" "y\n" ep secret delete OLD_KEY
+ep secret set OLD_KEY abcdefghijkl >/dev/null
+xx "secret delete OLD_KEY --yes" - ep secret delete OLD_KEY --yes
 xx "show" - ep show
 xx "show --type secret --tag backend" - ep show --type secret --tag backend
 xx "show --search db" - ep show --search db
@@ -86,7 +86,7 @@ exs "unload" - ep unload
 exs "security (status)" - ep security
 exs "security off (confirm y)" "y\n" ep security off
 echo "ENVPIN_SECURITY=${ENVPIN_SECURITY:-<unset>}"
-xx "secrets get while off" - ep secrets get API_KEY
+xx "secret get while off" - ep secret get API_KEY
 exs "security on" - ep security on
 echo "ENVPIN_SECURITY=${ENVPIN_SECURITY:-<unset>}"
 hdr "run"
@@ -95,7 +95,7 @@ echo deploy-stub "$@" "DB=${DB_PASSWORD:+set}"
 ' > deploy.sh; chmod +x deploy.sh
 xx "run -- npm test" - ep run -- npm test
 xx "run --tag backend -- go run ./cmd/api [go stub]" - ep run --tag backend -- go run ./cmd/api
-ep -w ai-agent secrets set X1 abcdefghijkl --tag backend >/dev/null; ep -w ai-agent secrets set X2 abcdefghijkl --tag backend --tag stripe >/dev/null
+ep -w ai-agent secret set X1 abcdefghijkl --tag backend >/dev/null; ep -w ai-agent secret set X2 abcdefghijkl --tag backend --tag stripe >/dev/null
 xx "run -w ai-agent --tag backend --tag stripe -- ./deploy.sh --dry-run" - ep run -w ai-agent --tag backend --tag stripe -- ./deploy.sh --dry-run
 xx "run without -- (D28)" - ep run --tag backend npm test
 hdr "import / export"
@@ -141,14 +141,14 @@ if has pty; then
 fresh pty
 hdr "PTY PHASE: interactive forms on a real terminal"
 printf 'ptyval-1234567890
-' | ep secrets set DB_PASSWORD >/dev/null
+' | ep secret set DB_PASSWORD >/dev/null
 xp "ptyval-9999
 ptyval-9999
-" ep secrets set DB_PASSWORD
+" ep secret set DB_PASSWORD
 xp "y
-" ep secrets delete DB_PASSWORD
+" ep secret delete DB_PASSWORD
 printf 'ptyval-1234567890
-' | ep secrets set DB_PASSWORD >/dev/null
+' | ep secret set DB_PASSWORD >/dev/null
 xp "y
 " ep export -o backup.env
 xp "y
@@ -158,7 +158,7 @@ ep user add ai-agent >/dev/null
 xp "y
 " ep user delete ai-agent
 xp "n
-" ep secrets delete DB_PASSWORD
+" ep secret delete DB_PASSWORD
 xp "pass-12345678
 pass-12345678
 " ep backup -o pty.etb
@@ -184,7 +184,7 @@ if has readme; then
 fresh readme
 hdr "README PHASE: Quick start (server+configure+login done by fresh with substitutions), then Usage top to bottom"
 exs "shell hook" - 'eval "$(ep shell init bash)"'
-xx "secrets set DB_PASSWORD s3cr3t-value --tag backend" - ep secrets set DB_PASSWORD s3cr3t-value --tag backend
+xx "secret set DB_PASSWORD s3cr3t-value --tag backend" - ep secret set DB_PASSWORD s3cr3t-value --tag backend
 exs "ep load --tag backend" - ep load --tag backend
 echo "DB_PASSWORD=${DB_PASSWORD:-<unset>}"
 exs "unload" - ep unload
@@ -192,13 +192,13 @@ echo "--- Usage block, line by line (README order)"
 xx "workspace new staging" - ep workspace new staging
 xx "workspace select staging" - ep workspace select staging
 xx "workspace list" - ep workspace list
-xx "set API_KEY" - ep secrets set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc '"Stripe live key"'
-xx "set LOG_LEVEL" - ep secrets set LOG_LEVEL debug --plain --tag backend
-xx "set DB_PASSWORD" - ep secrets set DB_PASSWORD s3cr3t-value --tag backend --tag postgres
-xx "set API_KEY v2" - ep secrets set API_KEY s3cr3t-value-2 --tag backend --tag stripe
-xx "get API_KEY" - ep secrets get API_KEY
-xx "history API_KEY" - ep secrets history API_KEY
-xx "rollback API_KEY --version 2" - ep secrets rollback API_KEY --version 2
+xx "set API_KEY" - ep secret set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc '"Stripe live key"'
+xx "set LOG_LEVEL" - ep secret set LOG_LEVEL debug --plain --tag backend
+xx "set DB_PASSWORD" - ep secret set DB_PASSWORD s3cr3t-value --tag backend --tag postgres
+xx "set API_KEY v2" - ep secret set API_KEY s3cr3t-value-2 --tag backend --tag stripe
+xx "get API_KEY" - ep secret get API_KEY
+xx "history API_KEY" - ep secret history API_KEY
+xx "rollback API_KEY --version 2" - ep secret rollback API_KEY --version 2
 xx "show --type secret --tag backend" - ep show --type secret --tag backend
 xx "show --search db" - ep show --search db
 exs "load --tag backend --tag postgres" - ep load --tag backend --tag postgres
@@ -227,9 +227,9 @@ hdr "AGENTS PHASE: docs/ai-agents.md setup block"
 xx "workspace new ai-agent" - ep workspace new ai-agent
 xx "user add ai-agent" - ep user add ai-agent
 xx "user grant ai-agent ai-agent --read" - ep user grant ai-agent ai-agent --read
-xx "-w ai-agent secrets set DB_PASSWORD (prompt)" "pw-value-12345\n" ep -w ai-agent secrets set DB_PASSWORD
-xx "-w ai-agent secrets set STRIPE_KEY --tag stripe (prompt)" "stripe-value-123\n" ep -w ai-agent secrets set STRIPE_KEY --tag stripe
-ep -w ai-agent secrets set APP_MODE prod --plain --tag backend >/dev/null
+xx "-w ai-agent secret set DB_PASSWORD (prompt)" "pw-value-12345\n" ep -w ai-agent secret set DB_PASSWORD
+xx "-w ai-agent secret set STRIPE_KEY --tag stripe (prompt)" "stripe-value-123\n" ep -w ai-agent secret set STRIPE_KEY --tag stripe
+ep -w ai-agent secret set APP_MODE prod --plain --tag backend >/dev/null
 echo "--- token create (capture)"
 TOKJ=$(ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop" --json); echo "$TOKJ" | mask | head -c 300; echo
 RO=$(echo "$TOKJ" | python3 -c 'import sys,re; t=sys.stdin.read(); print(re.search(r"epk_[A-Za-z0-9_-]+",t).group(0))'); export RO
@@ -239,7 +239,7 @@ hdr "Route B as the agent (env only, isolated client config)"
 mkdir -p "$T/agenthome"
 xx "agent: ENVPIN_SERVER/TOKEN/WORKSPACE then ep run --tag backend -- npm test" - 'HOME=$T/agenthome ENVPIN_SERVER=http://127.0.0.1:$PORT ENVPIN_TOKEN=$RO ENVPIN_WORKSPACE=ai-agent ep run --tag backend -- npm test'
 xx "agent: run without ENVPIN_WORKSPACE (README says: workspace not found)" - 'HOME=$T/agenthome ENVPIN_SERVER=http://127.0.0.1:$PORT ENVPIN_TOKEN=$RO ep run --tag backend -- npm test'
-xx "agent: secrets get must be forbidden" - 'HOME=$T/agenthome ENVPIN_SERVER=http://127.0.0.1:$PORT ENVPIN_TOKEN=$RO ENVPIN_WORKSPACE=ai-agent ep secrets get DB_PASSWORD'
+xx "agent: secret get must be forbidden" - 'HOME=$T/agenthome ENVPIN_SERVER=http://127.0.0.1:$PORT ENVPIN_TOKEN=$RO ENVPIN_WORKSPACE=ai-agent ep secret get DB_PASSWORD'
 xx "agent: run echoing a secret is redacted" - 'HOME=$T/agenthome ENVPIN_SERVER=http://127.0.0.1:$PORT ENVPIN_TOKEN=$RO ENVPIN_WORKSPACE=ai-agent ep run -- sh -c "echo \$DB_PASSWORD"'
 xx "token list" - ep token list
 xx "token revoke tok_... [AS WRITTEN]" - ep token revoke 'tok_...'

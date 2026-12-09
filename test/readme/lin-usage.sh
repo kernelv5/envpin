@@ -6,15 +6,15 @@ R() { echo "rc=$?"; }
 C workspace new; ep workspace new staging; R
 ep workspace select staging; R
 ep workspace list; R
-C set API_KEY; printf 'sk-live-abcdef123456\n' | ep secrets set API_KEY --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key"; R
-ep secrets set LOG_LEVEL debug --plain --tag backend; R
-ep secrets get API_KEY; R
-ep secrets get LOG_LEVEL; R
-ep secrets history API_KEY; R
-C rollback-with-1-version; ep secrets rollback API_KEY --version 2; R
-printf 'sk-live-second\n' | ep secrets set API_KEY --tag backend --tag stripe; R
-ep secrets rollback API_KEY --version 2; R
-ep secrets history API_KEY; R
+C set API_KEY; printf 'sk-live-abcdef123456\n' | ep secret set API_KEY --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key"; R
+ep secret set LOG_LEVEL debug --plain --tag backend; R
+ep secret get API_KEY; R
+ep secret get LOG_LEVEL; R
+ep secret history API_KEY; R
+C rollback-with-1-version; ep secret rollback API_KEY --version 2; R
+printf 'sk-live-second\n' | ep secret set API_KEY --tag backend --tag stripe; R
+ep secret rollback API_KEY --version 2; R
+ep secret history API_KEY; R
 ep show --type secret --tag backend; R
 ep show --search db; R
 ep load --tag backend --tag postgres; R
@@ -24,7 +24,7 @@ ep unload; R
 echo "LOG_LEVEL=[$LOG_LEVEL] API_KEY=[$API_KEY]"
 which npm >/dev/null 2>&1 && { ep run --tag backend -- npm test; R; } || { C "no npm; run sh"; ep run --tag backend -- sh -c 'echo $LOG_LEVEL'; R; }
 C security off; echo y | ep security off; R
-ep secrets get API_KEY; R
+ep secret get API_KEY; R
 ep security on; R
 C copy DB_PASSWORD; ep copy DB_PASSWORD; R
 ep copy API_KEY; R

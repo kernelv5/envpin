@@ -53,7 +53,7 @@ cat "$HOME/.envpin/data/admin-token.txt" | sed -E 's/(epk_[A-Za-z0-9_-]{4})[A-Za
 echo "--- no clear secret on disk after set"
 TOKL=$(sed -n 's/^admin_token=//p' "$HOME/.envpin/data/admin-token.txt")
 ep configure --host 127.0.0.1 --port $P --yes >/dev/null; ENVPIN_TOKEN=$TOKL ep login >/dev/null
-ep secrets set SCAN_ME 'plain-marker-value-98765' --desc 'desc-marker-xyz' >/dev/null
+ep secret set SCAN_ME 'plain-marker-value-98765' --desc 'desc-marker-xyz' >/dev/null
 echo "marker hits in data dir: $(grep -rl 'plain-marker-value-98765\|desc-marker-xyz' "$HOME/.envpin" 2>/dev/null | wc -l) (expect 0); in logs: $(grep -c 'plain-marker' "$T/log.out" "$T/log.err" | tr '\n' ' ')"
 echo "client config mode:"; find "$HOME/.envpin" "$HOME/.config" -name 'config.yaml' -printf '%p %m\n' 2>/dev/null; grep -c epk_ "$HOME/.envpin/config.yaml" 2>/dev/null | sed 's/^/token lines in client config (plain epk_ must be 0 if hashed/obfuscated): /'
 
@@ -94,7 +94,7 @@ hdr "4. rekey flows from install.md (substituting the key path), then start in p
 export HOME="$T/home-rk"; mkdir -p "$HOME"; P=$((20000 + RANDOM % 15000))
 ep server --port $P > "$T/rk.out" 2> "$T/rk.err" & SP=$!; PIDS="$PIDS $SP"; sleep 3
 TOKR=$(sed -n 's/^admin_token=//p' "$HOME/.envpin/data/admin-token.txt")
-ep configure --host 127.0.0.1 --port $P --yes >/dev/null; ENVPIN_TOKEN=$TOKR ep login >/dev/null; ep secrets set REKEY_ME rekey-value-123456 >/dev/null
+ep configure --host 127.0.0.1 --port $P --yes >/dev/null; ENVPIN_TOKEN=$TOKR ep login >/dev/null; ep secret set REKEY_ME rekey-value-123456 >/dev/null
 xx "rekey while the server runs (doc: fails, file locked)" - 'ENVPIN_NEW_MASTER_PASSWORD="use-a-long-passphrase" ep server rekey --to password'
 kill $SP; sleep 2
 xx "ENVPIN_NEW_MASTER_PASSWORD=... ep server rekey --to password" - 'ENVPIN_NEW_MASTER_PASSWORD="use-a-long-passphrase" ep server rekey --to password'
@@ -105,7 +105,7 @@ xp "pw-twice-123456\npw-twice-123456\n" ep server rekey --to password
 export ENVPIN_MASTER_PASSWORD=pw-twice-123456
 ep server --port $P > "$T/rk2.out" 2> "$T/rk2.err" & PIDS="$PIDS $!"; sleep 4
 echo "password-mode start health: $(curl -s http://127.0.0.1:$P/api/v1/health)"
-ENVPIN_TOKEN=$TOKR ep secrets get REKEY_ME --json 2>&1 | head -4 | sed -E 's/"value": "[^"]{4}[^"]*"/"value": "<masked or clear shown>"/'
+ENVPIN_TOKEN=$TOKR ep secret get REKEY_ME --json 2>&1 | head -4 | sed -E 's/"value": "[^"]{4}[^"]*"/"value": "<masked or clear shown>"/'
 unset ENVPIN_MASTER_PASSWORD
 
 hdr "5. TLS: server --tls on loopback, configure pins the fingerprint (cli.md configure section)"

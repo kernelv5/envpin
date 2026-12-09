@@ -277,7 +277,7 @@ func TestRestoreOtherMachine(t *testing.T) {
 	t10Must(t, "", "restore", file, "--yes")
 
 	// And the secret is readable from the target through the CLI.
-	t10Must(t, "", "secrets", "get", "DB_PASSWORD")
+	t10Must(t, "", "secret", "get", "DB_PASSWORD")
 }
 
 func TestRestoreErrors(t *testing.T) {

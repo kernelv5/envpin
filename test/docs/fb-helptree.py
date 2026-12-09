@@ -36,15 +36,15 @@ for k, v in tree.items():
 # SPEC 6 tables: every command must resolve (help exit 0 and not an 'unknown command' message)
 spec6 = ["configure", "login", "logout", "ping", "status", "show version", "shell init", "completion",
  "workspace show", "workspace list", "workspace select", "workspace new", "workspace delete",
- "secrets set", "secrets get", "secrets delete", "secrets history", "secrets rollback", "notes add", "notes edit", "show",
- "secrets load", "load", "secrets unload", "unload", "run", "copy", "generate", "import", "export", "backup", "restore",
+ "secret set", "secret get", "secret delete", "secret history", "secret rollback", "notes add", "notes edit", "show",
+ "secret load", "load", "secret unload", "unload", "run", "copy", "generate", "import", "export", "backup", "restore",
  "user list", "user add", "user delete", "user grant", "user revoke", "token create", "token list", "token revoke", "security", "server"]
 for c in spec6:
     rc, t = run(c.split() + ["--help"])
     if rc != 0 or "unknown command" in t.lower(): problems.append("SPEC 6 command missing: envpin %s" % c)
 # SPEC 6 flags, by command
-spec_flags = {"secrets set": ["--tag", "--desc", "--expires", "--plain"], "secrets rollback": ["--version"], "show": ["--type", "--tag", "--search"],
- "secrets load": ["--tag"], "run": ["--tag"], "generate": ["--length", "--symbols", "--save"], "import": ["--tag", "--overwrite"],
+spec_flags = {"secret set": ["--tag", "--desc", "--expires", "--plain"], "secret rollback": ["--version"], "show": ["--type", "--tag", "--search"],
+ "secret load": ["--tag"], "run": ["--tag"], "generate": ["--length", "--symbols", "--save"], "import": ["--tag", "--overwrite"],
  "export": ["--format", "--tag", "-o"], "backup": ["-o"], "workspace delete": ["--force"],
  "token create": ["--user", "--workspace", "--read-only", "--run-only", "--ttl", "--label"], "user grant": ["--read", "--read-write"]}
 for c, fl in spec_flags.items():

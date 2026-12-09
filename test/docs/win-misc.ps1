@@ -4,14 +4,14 @@ param([string]$Root,[string]$Bin)
 ep configure --host 127.0.0.1 --port $Port --yes | Out-Null
 $env:ENVPIN_TOKEN=$AdminTok; ep login | Out-Null; Remove-Item Env:ENVPIN_TOKEN
 Rn 'status --json (help example)' { ep status --json }
-Rn 'secrets set OLD_KEY' { ep secrets set OLD_KEY abcdefgh1234 }
-Rn 'secrets delete OLD_KEY (help example, answer y)' { "y" | ep secrets delete OLD_KEY }
-Rn 'secrets set OLD_KEY again; delete --yes' { ep secrets set OLD_KEY abcdefgh1234; ep secrets delete OLD_KEY --yes }
-Rn 'history + rollback (help example)' { ep secrets history DB_PASSWORD; ep secrets rollback DB_PASSWORD --version 2 }
+Rn 'secret set OLD_KEY' { ep secret set OLD_KEY abcdefgh1234 }
+Rn 'secret delete OLD_KEY (help example, answer y)' { "y" | ep secret delete OLD_KEY }
+Rn 'secret set OLD_KEY again; delete --yes' { ep secret set OLD_KEY abcdefgh1234; ep secret delete OLD_KEY --yes }
+Rn 'history + rollback (help example)' { ep secret history DB_PASSWORD; ep secret rollback DB_PASSWORD --version 2 }
 Rn 'logout (help example)' { ep logout }
 Rn 'status after logout' { ep status }
 Rn 'ping after logout' { ep ping }
-Rn 'secrets get after logout' { ep secrets get DB_PASSWORD }
+Rn 'secret get after logout' { ep secret get DB_PASSWORD }
 Rn 'server install --dry-run (Windows)' { ep server install --dry-run }
 Rn 'show version without server (docs: prints client version and an error)' { ep configure --host 127.0.0.1 --port 1 --yes | Out-Null; ep show version; ep ping; ep configure --host 127.0.0.1 --port $Port --yes | Out-Null }
 # rekey flow with a separate data dir

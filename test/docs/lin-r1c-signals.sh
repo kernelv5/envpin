@@ -12,7 +12,7 @@ ep server --port $PORT > "$T/s.out" 2>&1 & PIDS=$!
 sleep 2
 TOK=$(sed -n 's/^admin_token=//p' "$HOME/.envpin/data/admin-token.txt")
 printf '127.0.0.1\n%s\n' $PORT | ep configure >/dev/null; ENVPIN_TOKEN=$TOK ep login >/dev/null
-printf '%s' 'sig-secret-1234' | ep secrets set SIGSEC >/dev/null
+printf '%s' 'sig-secret-1234' | ep secret set SIGSEC >/dev/null
 ep run -- sh -c 'exit 7'; echo "exit 7 -> $?"
 ep run -- no-such-cmd; echo "not found -> $?"
 ep run -- /tmp; echo "dir -> $?"

@@ -71,7 +71,7 @@ function Env-Exe($args2, $env = @{}) { # run ep.exe directly (no hook), process-
 
 Write-Host "=== Target=$Target Variant=$Variant"
 # ---- 1. no hook --------------------------------------------------------------------------------
-foreach ($c in 'load','unload','security off','security on','secrets load','secrets unload') {
+foreach ($c in 'load','unload','security off','security on','secret load','secret unload') {
   $r = Env-Exe "-w dev $c"
   Chk "nohook[$c] error+run hint+no stdout (rc=$($r.Rc))" ($r.Rc -ne 0 -and $r.Err -match 'ep run' -and $r.Err -match 'shell init' -and $r.Out -eq '') "err=$($r.Err) out=$($r.Out)"
 }
@@ -100,10 +100,10 @@ Chk "unload removes all AB + ENVPIN_LOADED" (($AB | ? { $m[$_] -ne 'UNSET' }).Co
 Chk "unload message + unload twice rc=0" ($r.Err -match 'Unloaded 7 secrets\.' -and $r.Err -match 'Unloaded 0 secrets\.' -and $m['RC2'] -eq '0') "err=$($r.Err)"
 $r = Run-Case ('ep -w dev load --tag a 2>$null; ep -w dev load --tag b 2>$null; Mark HAVE ((IsSet "A_ONLY") -and (IsSet "B_ONLY") -and (IsSet "AB_PCT") -and (IsSet "LOG_LEVEL")); Mark LL $env:LOG_LEVEL; ep unload 2>$null; ' + $markAB + 'Mark LEFT @(@("A_ONLY","B_ONLY","LOG_LEVEL","AB_PCT") | ? { IsSet $_ }).Count')
 Chk "load a then load b then unload: everything removed (D18)" ($r.M['HAVE'] -eq 'True' -and $r.M['LL'] -eq 'debug' -and $r.M['LEFT'] -eq '0' -and -not $r.M['LOADED']) "m=$($r.M.GetEnumerator() | % { $_.Key + '=' + $_.Value }) err=$($r.Err)"
-$r = Run-Case ('ep --workspace=dev --verbose load --tag a --tag b; Mark S1 (IsSet "AB_PCT"); ep unload 2>$null; ep load -w dev --tag a --tag b --verbose 2>$null; Mark S2 (IsSet "AB_PCT"); ep unload 2>$null; ep -w dev secrets load --tag a --tag b 2>$null; Mark S3 (IsSet "AB_PCT"); ep -w dev secrets unload 2>$null; Mark S4 (IsSet "AB_PCT"); $env:ENVPIN_WORKSPACE = "dev"; ep load --tag a --tag b 2>$null; Mark S5 (IsSet "AB_PCT"); ep unload 2>$null; Remove-Item Env:ENVPIN_WORKSPACE; ep --json -w dev load --tag a --tag b 2>$null; Mark S6 (IsSet "AB_PCT"); ep unload 2>$null; ep -w prod load 2>$null; Mark S7 $env:PROD_KEY; ep unload 2>$null')
+$r = Run-Case ('ep --workspace=dev --verbose load --tag a --tag b; Mark S1 (IsSet "AB_PCT"); ep unload 2>$null; ep load -w dev --tag a --tag b --verbose 2>$null; Mark S2 (IsSet "AB_PCT"); ep unload 2>$null; ep -w dev secret load --tag a --tag b 2>$null; Mark S3 (IsSet "AB_PCT"); ep -w dev secret unload 2>$null; Mark S4 (IsSet "AB_PCT"); $env:ENVPIN_WORKSPACE = "dev"; ep load --tag a --tag b 2>$null; Mark S5 (IsSet "AB_PCT"); ep unload 2>$null; Remove-Item Env:ENVPIN_WORKSPACE; ep --json -w dev load --tag a --tag b 2>$null; Mark S6 (IsSet "AB_PCT"); ep unload 2>$null; ep -w prod load 2>$null; Mark S7 $env:PROD_KEY; ep unload 2>$null')
 $m = $r.M
 Chk "--workspace=dev --verbose: loaded; Keys line lists names, no values" ($m['S1'] -eq 'True' -and $r.Err -match 'Keys: AB_CRLF, AB_DASHES' -and $r.Err -notmatch "pwned|it's a") "err=$($r.Err)"
-Chk "flags after command; secrets load/unload; ENVPIN_WORKSPACE; --json; prod" ($m['S2'] -eq 'True' -and $m['S3'] -eq 'True' -and $m['S4'] -eq 'False' -and $m['S5'] -eq 'True' -and $m['S6'] -eq 'True' -and $m['S7'] -eq 'prod-value-9') "m=$($m.GetEnumerator() | % { $_.Key + '=' + $_.Value })"
+Chk "flags after command; secret load/unload; ENVPIN_WORKSPACE; --json; prod" ($m['S2'] -eq 'True' -and $m['S3'] -eq 'True' -and $m['S4'] -eq 'False' -and $m['S5'] -eq 'True' -and $m['S6'] -eq 'True' -and $m['S7'] -eq 'prod-value-9') "m=$($m.GetEnumerator() | % { $_.Key + '=' + $_.Value })"
 
 # ---- 4. zero matches ------------------------------------------------------------------------------------------
 $r = Run-Case ('ep -w dev load --tag nosuchtag; Mark RC $LASTEXITCODE; Mark LOADED (IsSet "ENVPIN_LOADED")')
@@ -122,7 +122,7 @@ if ($Target -eq 'pwsh') {
 }
 
 # ---- 6. security -----------------------------------------------------------------------------------------------------------
-$cmdShowGet = 'ep -w dev secrets get A_ONLY | % { Mark GET $_ }; $t = (ep -w dev show --type secret | Out-String); Mark SHOWLEAK ($t -match "plain-a"); Mark SHOWHOST ($t -match "AB_HOSTILE")' + "`n"
+$cmdShowGet = 'ep -w dev secret get A_ONLY | % { Mark GET $_ }; $t = (ep -w dev show --type secret | Out-String); Mark SHOWLEAK ($t -match "plain-a"); Mark SHOWHOST ($t -match "AB_HOSTILE")' + "`n"
 $r = Run-Case ('ep security; ' + $cmdShowGet + 'Mark SEC ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY"))')
 Chk "default: status says on; show/get masked" ($r.Err -match 'Security is on' -and $r.M['GET'] -eq '********' -and $r.M['SHOWLEAK'] -eq 'False' -and $r.M['SHOWHOST'] -eq 'True') "m=$($r.M.GetEnumerator() | % { $_.Key + '=' + $_.Value }) err=$($r.Err)"
 $r = Run-Case ('ep security off; Mark RC $LASTEXITCODE; Mark SEC ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY"))') -stdin "n`n"
@@ -132,10 +132,10 @@ Chk "security off on EOF: refused, rc!=0, stays masked" ($r.M['RC'] -ne '0' -and
 Write-Host "   EOF stderr: $(($r.Err.Trim() -split "`r?`n") -join '|')"
 $r = Run-Case ('ep security off; Mark RC $LASTEXITCODE; Mark SEC ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY"))') -stdin "maybe`n"
 Chk "security off answering 'maybe': stays masked" ($r.M['RC'] -ne '0' -and -not $r.M['SEC']) "sec=$($r.M['SEC'])"
-$r = Run-Case ('ep security off; Mark RC $LASTEXITCODE; Mark SEC ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY")); ep security; ' + $cmdShowGet + '$env:ENVPIN_SECURITY | Out-Null; ep security off; Mark RC2 $LASTEXITCODE; Mark CHILD (& ' + $Target + ' -NoProfile -Command ''[Environment]::GetEnvironmentVariable("ENVPIN_SECURITY")''); ep security on; Mark SEC2 ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY")); ep -w dev secrets get A_ONLY | % { Mark GET2 $_ }; ep security off --yes; Mark SEC3 ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY")); ep security on; ep security bogus 2>$null; Mark RC4 $LASTEXITCODE; "ok"') -stdin "y`n"
+$r = Run-Case ('ep security off; Mark RC $LASTEXITCODE; Mark SEC ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY")); ep security; ' + $cmdShowGet + '$env:ENVPIN_SECURITY | Out-Null; ep security off; Mark RC2 $LASTEXITCODE; Mark CHILD (& ' + $Target + ' -NoProfile -Command ''[Environment]::GetEnvironmentVariable("ENVPIN_SECURITY")''); ep security on; Mark SEC2 ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY")); ep -w dev secret get A_ONLY | % { Mark GET2 $_ }; ep security off --yes; Mark SEC3 ([Environment]::GetEnvironmentVariable("ENVPIN_SECURITY")); ep security on; ep security bogus 2>$null; Mark RC4 $LASTEXITCODE; "ok"') -stdin "y`n"
 $m = $r.M
 Chk "security off answering y: warning shown, ENVPIN_SECURITY=off, rc 0" ($m['RC'] -eq '0' -and $m['SEC'] -eq 'off' -and $r.Err -match 'WARNING' -and $r.Err -match 'Security is off') "m=$($m.GetEnumerator() | % { $_.Key + '=' + $_.Value }) err=$($r.Err)"
-Chk "after off: show / secrets get show clear value" ($m['GET'] -eq 'plain-a' -and $m['SHOWLEAK'] -eq 'True') "get=$($m['GET'])"
+Chk "after off: show / secret get show clear value" ($m['GET'] -eq 'plain-a' -and $m['SHOWLEAK'] -eq 'True') "get=$($m['GET'])"
 Chk "security off twice: second doesn't prompt (rc 0)" ($m['RC2'] -eq '0' -and $r.Err -match 'already off') "rc2=$($m['RC2'])"
 Write-Host "   NOTE: child $Target process of an off session inherits ENVPIN_SECURITY = '$($m['CHILD'])'"
 Chk "security on: unset; masked again" (-not $m['SEC2'] -and $m['GET2'] -eq '********') "sec2=$($m['SEC2']) get2=$($m['GET2'])"
@@ -146,10 +146,10 @@ $r = Run-Case ($cmdShowGet) -stdin ''
 Chk "new terminal (fresh process) starts masked" ($r.M['GET'] -eq '********' -and $r.M['SHOWLEAK'] -eq 'False') "get=$($r.M['GET'])"
 
 # ---- 7. passthrough ------------------------------------------------------------------------------------------------------------
-$r = Run-Case ('$v = ep show version; Mark VER ($v -join "|"); Mark RCV $LASTEXITCODE; "piped-ps-1" | ep -w dev secrets set QA_PIPE --tag zz | Out-Null; Mark RCP $LASTEXITCODE; $env:ENVPIN_SECURITY = "off"; Mark GP (ep -w dev secrets get QA_PIPE); Remove-Item Env:ENVPIN_SECURITY; ep -w dev secrets delete QA_PIPE --yes | Out-Null; ep nosuchcmd 2>$null; Mark RCN $LASTEXITCODE; $c = envpin __complete se 2>$null; Mark COMP ($c -join ",")')
+$r = Run-Case ('$v = ep show version; Mark VER ($v -join "|"); Mark RCV $LASTEXITCODE; "piped-ps-1" | ep -w dev secret set QA_PIPE --tag zz | Out-Null; Mark RCP $LASTEXITCODE; $env:ENVPIN_SECURITY = "off"; Mark GP (ep -w dev secret get QA_PIPE); Remove-Item Env:ENVPIN_SECURITY; ep -w dev secret delete QA_PIPE --yes | Out-Null; ep nosuchcmd 2>$null; Mark RCN $LASTEXITCODE; $c = envpin __complete se 2>$null; Mark COMP ($c -join ",")')
 $m = $r.M
 Chk "passthrough: show version, rc" ($m['RCV'] -eq '0' -and $m['VER'] -match 'envpin|\d+\.\d+') "ver=$($m['VER']) err=$($r.Err)"
-Chk "passthrough: pipeline stdin reaches 'secrets set' (and value stored)" ($m['RCP'] -eq '0' -and $m['GP'] -eq 'piped-ps-1') "rcp=$($m['RCP']) gp=$($m['GP']) err=$($r.Err)"
+Chk "passthrough: pipeline stdin reaches 'secret set' (and value stored)" ($m['RCP'] -eq '0' -and $m['GP'] -eq 'piped-ps-1') "rcp=$($m['RCP']) gp=$($m['GP']) err=$($r.Err)"
 Chk "passthrough: rc propagates; __complete works" ($m['RCN'] -ne '0' -and $m['COMP'] -match 'secrets' -and $m['COMP'] -match 'security') "rcn=$($m['RCN']) comp=$($m['COMP'])"
 # completion alongside the hook
 $r = Run-Case ('ep completion powershell | Out-String | Invoke-Expression; $res = TabExpansion2 -inputScript "envpin sec" -cursorColumn 11; Mark TAB (($res.CompletionMatches | % { $_.CompletionText }) -join ","); $res = TabExpansion2 -inputScript "ep shell init " -cursorColumn 18; Mark TAB2 (($res.CompletionMatches | % { $_.CompletionText }) -join ","); Mark CT (Get-Command ep).CommandType')
@@ -163,10 +163,10 @@ $runTok = [regex]::Match($t.Out, 'epk_[A-Za-z0-9_-]+').Value
 $t = Env-Exe 'token create --user admin --read-only --label qa-ro-ps' @{ ENVPIN_TOKEN = $adm }
 $roTok = [regex]::Match($t.Out, 'epk_[A-Za-z0-9_-]+').Value
 Chk "created run-only and read-only tokens" ($runTok -and $roTok) "run=$runTok ro=$roTok"
-$r = Run-Case ('$env:ENVPIN_TOKEN = "' + $runTok + '"; ep -w dev load --tag a --tag b; Mark RC $LASTEXITCODE; Mark SET (IsSet "AB_PCT"); $env:ENVPIN_SECURITY = "off"; ep -w dev secrets get A_ONLY 2>$null | % { Mark GETV $_ }; Mark RCG $LASTEXITCODE')
+$r = Run-Case ('$env:ENVPIN_TOKEN = "' + $runTok + '"; ep -w dev load --tag a --tag b; Mark RC $LASTEXITCODE; Mark SET (IsSet "AB_PCT"); $env:ENVPIN_SECURITY = "off"; ep -w dev secret get A_ONLY 2>$null | % { Mark GETV $_ }; Mark RCG $LASTEXITCODE')
 Chk "run-only token: load refused with run hint, nothing set" ($r.M['RC'] -ne '0' -and $r.M['SET'] -eq 'False' -and $r.Err -match 'ep run') "rc=$($r.M['RC']) err=$($r.Err)"
 Write-Host "   run-only stderr: $(($r.Err.Trim() -split "`r?`n") -join '|')"
-Chk "run-only token + security off: secrets get shows no value" ($r.M['RCG'] -ne '0' -and -not $r.M['GETV'] -and $r.Out -notmatch 'plain-a' -and $r.Err -notmatch 'plain-a') "rcg=$($r.M['RCG']) getv=$($r.M['GETV'])"
+Chk "run-only token + security off: secret get shows no value" ($r.M['RCG'] -ne '0' -and -not $r.M['GETV'] -and $r.Out -notmatch 'plain-a' -and $r.Err -notmatch 'plain-a') "rcg=$($r.M['RCG']) getv=$($r.M['GETV'])"
 $r = Run-Case ('$env:ENVPIN_TOKEN = "' + $roTok + '"; ep -w dev load --tag a --tag b 2>$null; Mark RC $LASTEXITCODE; Mark SET (IsSet "AB_PCT")')
 Chk "read-only token: load works" ($r.M['RC'] -eq '0' -and $r.M['SET'] -eq 'True') "err=$($r.Err)"
 

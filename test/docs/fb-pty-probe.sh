@@ -4,13 +4,13 @@ SELF=$(dirname "$(readlink -f "$0")")
 . "$SELF/fb-lin-lib.sh" "$1" || exit 9; [ -n "${T:-}" ] || exit 9; cd "$T" || exit 9
 fresh p
 echo "--- A: script with delayed input, 10s timeout"
-{ sleep 2; echo "ptyval-9999"; sleep 3; } | timeout 10 script -qec "ep secrets set DB_PASSWORD" /dev/null; echo "rc=$?"
+{ sleep 2; echo "ptyval-9999"; sleep 3; } | timeout 10 script -qec "ep secret set DB_PASSWORD" /dev/null; echo "rc=$?"
 echo "--- B: python pty"
 timeout 20 python3 - <<'PY'
 import pty, os, time, select
 pid, fd = pty.fork()
 if pid == 0:
-    os.execvp("ep", ["ep", "secrets", "set", "DB_PASSWORD2"])
+    os.execvp("ep", ["ep", "secret", "set", "DB_PASSWORD2"])
 buf = b""
 def rd(t=2):
     global buf

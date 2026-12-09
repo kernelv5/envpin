@@ -13,19 +13,19 @@ Rn 'status' { ep status }
 Rn 'show version' { ep show version }
 Rn 'workspace new staging / dev / ai-agent' { ep workspace new staging; ep workspace new dev; ep workspace new ai-agent; ep workspace new old }
 Rn 'workspace show/list/select' { ep workspace select dev; ep workspace show; ep workspace list }
-Rn 'workspace delete old, then force on non-empty' { ep workspace delete old; ep workspace new old2; ep -w old2 secrets set K1 abcdefghijkl; ep workspace delete old2; ep workspace delete old2 --force }
+Rn 'workspace delete old, then force on non-empty' { ep workspace delete old; ep workspace new old2; ep -w old2 secret set K1 abcdefghijkl; ep workspace delete old2; ep workspace delete old2 --force }
 Rn 'global flag example: -w staging show --type secret' { ep -w staging show --type secret }
-Rn 'secrets set examples (piped value stands for the prompt)' {
-  'prompt-value-123' | ep secrets set DB_PASSWORD
-  ep secrets set LOG_LEVEL debug --plain --tag backend
-  ep secrets set API_KEY longvalue-abc123 --tag backend --expires 2027-01-31 --desc "Stripe live key" }
-Rn 'secrets get / history / rollback / delete' {
-  ep secrets get DB_PASSWORD; ep secrets get LOG_LEVEL
-  'prompt-value-456' | ep secrets set DB_PASSWORD | Out-Null
-  ep secrets history DB_PASSWORD
-  ep secrets rollback DB_PASSWORD --version 1
-  ep secrets set OLD_KEY abcdefghijkl | Out-Null; ep secrets delete OLD_KEY --yes }
-Rn 'secrets delete w/o --yes, piped n' { ep secrets set OLD2 abcdefghijkl | Out-Null; 'n' | ep secrets delete OLD2 }
+Rn 'secret set examples (piped value stands for the prompt)' {
+  'prompt-value-123' | ep secret set DB_PASSWORD
+  ep secret set LOG_LEVEL debug --plain --tag backend
+  ep secret set API_KEY longvalue-abc123 --tag backend --expires 2027-01-31 --desc "Stripe live key" }
+Rn 'secret get / history / rollback / delete' {
+  ep secret get DB_PASSWORD; ep secret get LOG_LEVEL
+  'prompt-value-456' | ep secret set DB_PASSWORD | Out-Null
+  ep secret history DB_PASSWORD
+  ep secret rollback DB_PASSWORD --version 1
+  ep secret set OLD_KEY abcdefghijkl | Out-Null; ep secret delete OLD_KEY --yes }
+Rn 'secret delete w/o --yes, piped n' { ep secret set OLD2 abcdefghijkl | Out-Null; 'n' | ep secret delete OLD2 }
 Rn 'show examples' { ep show; ep show --type secret --tag backend; ep show --search db; ep show --json | Select-Object -First 12 }
 Rn 'generate examples' { ep generate; ep generate --length 48 --symbols; ep generate --save GEN_PW; ep generate --length 7; ep generate --length 129 }
 Rn 'notes add / edit via fake editor' { $env:EDITOR="$Root\ed.cmd"; ep notes add "Prod runbook" --tag ops; ep notes edit "Prod runbook"; ep show --type note; Remove-Item Env:EDITOR }
@@ -45,7 +45,7 @@ Rn 'run examples (cmd stands in for npm/go/deploy.sh)' {
   ep run -- no-such-cmd-xyz; "exit=$LASTEXITCODE" }
 Rn 'security examples (hook)' {
   Invoke-Expression (& ep shell init powershell | Out-String)
-  ep security; ep security off --yes; ep secrets get DB_PASSWORD; ep security on; ep secrets get DB_PASSWORD }
+  ep security; ep security off --yes; ep secret get DB_PASSWORD; ep security on; ep secret get DB_PASSWORD }
 Rn 'import / export examples' {
   Set-Content "$Root\imp.env" "IMP_A=aaaaaaaaaa`nIMP_B=bbbbbbbbbb" -Encoding ascii
   ep import "$Root\imp.env"; ep import "$Root\imp.env" --tag prod --tag imported --overwrite
@@ -53,7 +53,7 @@ Rn 'import / export examples' {
   ep export --yes -o "$Root\bk.env"; ep export --format json --tag prod --yes -o "$Root\prod.json"; ep export --yes -o "$Root\bk.env"; (Get-Content "$Root\prod.json" | Measure-Object -Line).Lines }
 Rn 'user / token examples' {
   ep user add ai-agent; ep user add alice --admin; ep user grant ai-agent ai-agent --read; ep user grant alice dev --read-write; ep user list
-  ep -w ai-agent secrets set DB_PASSWORD agent-db-secret-9 | Out-Null
+  ep -w ai-agent secret set DB_PASSWORD agent-db-secret-9 | Out-Null
   ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop" | ForEach-Object { $_ -replace 'epk_[A-Za-z0-9_-]+','epk_<redacted>' }
   ep token create --user alice --workspace dev --read-only --label ci | ForEach-Object { $_ -replace 'epk_[A-Za-z0-9_-]+','epk_<redacted>' }
   ep token list; ep user revoke alice dev; ep user delete alice --yes }
@@ -62,7 +62,7 @@ Rn 'agent route B with run-only token' {
   $save=$env:ENVPIN_TOKEN; $env:ENVPIN_TOKEN=$tk; $env:ENVPIN_WORKSPACE='ai-agent'
   ep run --tag backend -- cmd /c "echo got=%DB_PASSWORD%"
   ep run -- cmd /c "echo got=%DB_PASSWORD%"
-  ep secrets get DB_PASSWORD
+  ep secret get DB_PASSWORD
   ep show
   Remove-Item Env:ENVPIN_WORKSPACE; $env:ENVPIN_TOKEN=$save }
 Rn 'token revoke' { $l = ep token list --json | ConvertFrom-Json; $l | Select-Object -First 1 | ForEach-Object { $_.id }; ep token revoke $l[0].id }

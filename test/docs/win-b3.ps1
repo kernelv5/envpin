@@ -1,7 +1,7 @@
 param([string]$Root)
 . "$PSScriptRoot\win-env.ps1" -Root $Root
 $env:ENVPIN_TOKEN=$null; Remove-Item Env:ENVPIN_TOKEN -ErrorAction SilentlyContinue
-Rn 'ai setup' { ep workspace new ai-agent; ep user add ai-agent; ep user grant ai-agent ai-agent --read; "p4ssw0rd-secret-1" | ep -w ai-agent secrets set DB_PASSWORD ; "stripe-key-abcdef123" | ep -w ai-agent secrets set STRIPE_KEY --tag stripe; ep -w ai-agent secrets set LOG_LEVEL verbose-level --plain --tag backend  }
+Rn 'ai setup' { ep workspace new ai-agent; ep user add ai-agent; ep user grant ai-agent ai-agent --read; "p4ssw0rd-secret-1" | ep -w ai-agent secret set DB_PASSWORD ; "stripe-key-abcdef123" | ep -w ai-agent secret set STRIPE_KEY --tag stripe; ep -w ai-agent secret set LOG_LEVEL verbose-level --plain --tag backend  }
 Rn 'user list' { ep user list }
 Rn 'token create run-only' { $o = ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop" 2>&1 | Out-String; $o -replace 'epk_[A-Za-z0-9_-]+','epk_<redacted>'; $m=[regex]::Match($o,'epk_[A-Za-z0-9_-]+'); Set-Content "$Root\agent.tok" $m.Value -NoNewline }
 Rn 'token create default ttl run-only' { $o = ep token create --user ai-agent --workspace ai-agent --run-only --label dflt 2>&1 | Out-String; $o -replace 'epk_[A-Za-z0-9_-]+','epk_<redacted>' }
@@ -21,12 +21,12 @@ $env:ENVPIN_WORKSPACE = 'ai-agent'
 Rn 'agent: run' { ep run --tag backend -- cmd /c "echo level=%LOG_LEVEL% pw=%DB_PASSWORD%" }
 Rn 'agent: run all' { ep run -- cmd /c "echo %DB_PASSWORD% %STRIPE_KEY% %ENVPIN_TOKEN:~0,4%" }
 Rn 'agent: echo token' { ep run -- cmd /c "echo %ENVPIN_TOKEN%" }
-Rn 'agent: get' { ep secrets get DB_PASSWORD }
+Rn 'agent: get' { ep secret get DB_PASSWORD }
 Rn 'agent: show' { ep show }
 Rn 'agent: export' { ep export --yes }
 Rn 'agent: copy (SKIPPED)' { 'skip' }
 Rn 'agent: security off' { ep security off --yes }
-Rn 'agent: set' { ep secrets set X abcdefghij }
+Rn 'agent: set' { ep secret set X abcdefghij }
 Rn 'agent: token list' { ep token list }
 Rn 'agent: ping' { ep ping }
 Rn 'agent: base64 leak' { ep run -- pwsh -NoProfile -Command '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($env:DB_PASSWORD))' }

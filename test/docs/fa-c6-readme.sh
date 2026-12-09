@@ -19,20 +19,20 @@ echo "$TOK" | ep login 2>&1 | tail -2
 ep ping | head -1
 eval "$(ep shell init bash)"
 echo "### README quick start (bash)"
-ep secrets set DB_PASSWORD s3cr3t-value --tag backend
+ep secret set DB_PASSWORD s3cr3t-value --tag backend
 ep load --tag backend
 echo "DB_PASSWORD=$DB_PASSWORD"
 echo "### README usage block"
 ep workspace new staging
 ep workspace select staging
 ep workspace list
-ep secrets set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key"
-ep secrets set LOG_LEVEL debug --plain --tag backend
-ep secrets set DB_PASSWORD s3cr3t-value --tag backend --tag postgres
-ep secrets set API_KEY s3cr3t-value-2 --tag backend --tag stripe
-ep secrets get API_KEY
-ep secrets history API_KEY
-ep secrets rollback API_KEY --version 2
+ep secret set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key"
+ep secret set LOG_LEVEL debug --plain --tag backend
+ep secret set DB_PASSWORD s3cr3t-value --tag backend --tag postgres
+ep secret set API_KEY s3cr3t-value-2 --tag backend --tag stripe
+ep secret get API_KEY
+ep secret history API_KEY
+ep secret rollback API_KEY --version 2
 ep show --type secret --tag backend
 ep show --search db
 ep load --tag backend --tag postgres

@@ -9,7 +9,7 @@ $tok = ((Get-Content "$Root\AppData\Roaming\envpin\data\admin-token.txt" | ? { $
 T 'ep login (token on stdin)'; $tok | ep login; "rc=$LASTEXITCODE"
 T 'ep ping'; ep ping; "rc=$LASTEXITCODE"
 T 'shell hook'; Invoke-Expression (& ep shell init powershell | Out-String); "rc=$LASTEXITCODE"
-T 'secrets set'; ep secrets set DB_PASSWORD s3cr3t-value --tag backend; "rc=$LASTEXITCODE"
+T 'secret set'; ep secret set DB_PASSWORD s3cr3t-value --tag backend; "rc=$LASTEXITCODE"
 T 'load'; ep load --tag backend; "rc=$LASTEXITCODE"
 "DB_PASSWORD in env: [$env:DB_PASSWORD]"
 T 'unload'; ep unload; "rc=$LASTEXITCODE"

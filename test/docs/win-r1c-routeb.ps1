@@ -10,4 +10,4 @@ Rn 'no client config; without ENVPIN_WORKSPACE (doc: workspace not found)' { ep 
 $env:ENVPIN_WORKSPACE='ai-agent'
 Rn 'with ENVPIN_WORKSPACE' { ep run -- cmd /c "echo got=%DB_PASSWORD%"; ep run --tag nomatch -- cmd /c "echo none=%DB_PASSWORD%" }
 Rn 'nested envpin call inside run (token in child env)' { ep run -- ep ping }
-Rn 'run-only token: show / get / export' { ep show; ep secrets get DB_PASSWORD; ep export --yes }
+Rn 'run-only token: show / get / export' { ep show; ep secret get DB_PASSWORD; ep export --yes }

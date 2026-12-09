@@ -31,7 +31,7 @@ stat -c '%a client config' "$HOME/.envpin/config.yaml"
 grep -c "$TOK" "$HOME/.envpin/config.yaml" | sed 's/^/token stored in client config (1 expected): /'
 ep workspace new dev; ep workspace select dev
 hdr "hostile values via set (piped) and API"
-set_val() { printf '%s' "$2" | ep secrets set "$1" --tag hostile >/dev/null; }
+set_val() { printf '%s' "$2" | ep secret set "$1" --tag hostile >/dev/null; }
 set_val Q_SINGLE "it's a 'test' value"
 set_val Q_DOUBLE 'say "hello" there'
 set_val Q_DOLLAR 'cost $HOME $(whoami) ${PATH}'
@@ -40,8 +40,8 @@ set_val Q_UNICODE 'värde-日本語-🔑-ok'
 set_val Q_SEMI 'a;b&&c|d>e<f*g?h'
 set_val Q_BACKSLASH 'back\\slash\n'
 curl -s -X PUT -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d '{"value":"line1\nline2\nline3","type":"secret","sensitive":true,"tags":["hostile"]}' "http://127.0.0.1:$PORT/api/v1/workspaces/dev/items/Q_NEWLINE" -o /dev/null -w 'newline put: %{http_code}\n'
-ep secrets set LOG_LEVEL debug --plain --tag backend >/dev/null
-ep secrets set DB_PASSWORD 'p@ss-w0rd-long-enough' --tag backend --tag postgres >/dev/null
+ep secret set LOG_LEVEL debug --plain --tag backend >/dev/null
+ep secret set DB_PASSWORD 'p@ss-w0rd-long-enough' --tag backend --tag postgres >/dev/null
 ep show --tag hostile
 for SH in bash zsh; do
   hdr "$SH: hook load/unload/security/run"
@@ -56,9 +56,9 @@ ep -w dev load --tag backend --tag postgres
 echo "DB_PASSWORD set: ${DB_PASSWORD:+yes}"; ep unload
 ep security
 ep security off --yes
-ep secrets get DB_PASSWORD
+ep secret get DB_PASSWORD
 ep security on
-ep secrets get DB_PASSWORD
+ep secret get DB_PASSWORD
 ep security off <<< y
 echo "after <<< y: ENVPIN_SECURITY=${ENVPIN_SECURITY-unset}"
 ep security on
@@ -70,7 +70,7 @@ ep run -- no-such-cmd-xyz; echo "exit=$?"
 ep run -- sh -c 'echo "b64:$(printf %s "$DB_PASSWORD" | base64)"'
 echo "-- load protection"
 PATH_BEFORE=$PATH
-ep secrets set PATH /tmp/evil --tag prot >/dev/null; ep secrets set ENVPIN_X v1234567890 --tag prot >/dev/null; ep secrets set HOME /tmp/x --tag prot >/dev/null
+ep secret set PATH /tmp/evil --tag prot >/dev/null; ep secret set ENVPIN_X v1234567890 --tag prot >/dev/null; ep secret set HOME /tmp/x --tag prot >/dev/null
 ep load --tag prot; [ "$PATH" = "$PATH_BEFORE" ] && echo "PATH unchanged"
 INNER
   sed -i "s/SHELLNAME/$SH/" "$T/hook-$SH.sh"
@@ -97,15 +97,15 @@ ENVPIN_BACKUP_PASSPHRASE='backup-pass-1' ep backup -o "$T/files/n.etb"; stat -c 
 ENVPIN_BACKUP_PASSPHRASE='backup-pass-1' ep restore "$T/files/n.etb" --yes; ep ping | tail -1
 hdr "agent flow (Route B) with run-only token"
 ep workspace new ai-agent >/dev/null; ep user add ai-agent; ep user grant ai-agent ai-agent --read
-printf '%s' 'agent-db-secret-9' | ep -w ai-agent secrets set DB_PASSWORD >/dev/null
-printf '%s' 'agent-stripe-key-9' | ep -w ai-agent secrets set STRIPE_KEY --tag stripe >/dev/null
-ep -w ai-agent secrets set LOG_LEVEL verbose --plain --tag backend >/dev/null
+printf '%s' 'agent-db-secret-9' | ep -w ai-agent secret set DB_PASSWORD >/dev/null
+printf '%s' 'agent-stripe-key-9' | ep -w ai-agent secret set STRIPE_KEY --tag stripe >/dev/null
+ep -w ai-agent secret set LOG_LEVEL verbose --plain --tag backend >/dev/null
 AGENT=$(ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop" | grep -o 'epk_[A-Za-z0-9_-]*')
 ( export ENVPIN_TOKEN=$AGENT; export ENVPIN_WORKSPACE=ai-agent
   ep run --tag backend -- sh -c 'echo "lvl=$LOG_LEVEL"'
   ep run -- sh -c 'echo "$DB_PASSWORD $STRIPE_KEY"'
   ep run -- sh -c 'echo "$ENVPIN_TOKEN" | cut -c1-30'
-  ep secrets get DB_PASSWORD; ep show; ep export --yes
+  ep secret get DB_PASSWORD; ep show; ep export --yes
   ENVPIN_SERVER=http://127.0.0.1:$PORT ep ping | tail -1 )
 hdr "notes + EDITOR with args and spaces"
 cat > "$T/ed dir/ed.sh" <<'INNER'

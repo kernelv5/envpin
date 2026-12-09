@@ -3,7 +3,7 @@
 printf '#!/bin/sh\nif [ -s "$1" ]; then printf "\nedited" >> "$1"; else printf "first body" > "$1"; fi\n' > "$T/bin/fakeed"; chmod +x "$T/bin/fakeed"; export EDITOR=fakeed
 fa_start_server
 S=http://127.0.0.1:$PORT
-setv() { printf '%s\n' "$2" | ep secrets set "$1" "${@:3}" >/dev/null 2>&1; }
+setv() { printf '%s\n' "$2" | ep secret set "$1" "${@:3}" >/dev/null 2>&1; }
 setv SEC1 'secretvalue-1' --tag t1
 ep notes add "My Note" --tag n1 --desc "nd" 2>&1 | tail -1
 ep notes edit "My Note" 2>&1 | tail -1
@@ -33,8 +33,8 @@ echo "### user delete asks; deletes tokens"
 ep token create --user bot --label bt 2>&1 | head -1
 ep user delete bot <<< n 2>&1 | tail -1
 ep user delete bot --yes 2>&1 | tail -1; ep token list 2>&1 | grep -c ' bot '
-echo "### secrets delete asks"
-ep secrets delete SEC1 <<< n 2>&1 | tail -1; ep show --search SEC1 | wc -l
+echo "### secret delete asks"
+ep secret delete SEC1 <<< n 2>&1 | tail -1; ep show --search SEC1 | wc -l
 echo "### logout"
 ep logout 2>&1; ep ping 2>&1 | head -2; ls "$HOME/.envpin"
 echo "### status when logged out"

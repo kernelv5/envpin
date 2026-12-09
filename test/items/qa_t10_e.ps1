@@ -10,44 +10,44 @@ function MyHelpers { @(Get-CimInstance Win32_Process | ? { $_.Name -eq (Split-Pa
 try {
   $E = [string][char]27; $ER = [regex]::Escape($E)
   $vEsc = "$E[2Jabcdefghijklmn"; $vEsc2 = "plainprefix-$E[31mred$E[0m-tail-tail"; $vPlain = "visible$E[31mRED$E[0m$E[2Jend"
-  $null = EnvCli @("secrets","set","H_ESC",$vEsc); $null = EnvCli @("secrets","set","H_ESC2",$vEsc2)
-  $null = EnvCli @("secrets","set","H_PLAIN",$vPlain,"--plain")
+  $null = EnvCli @("secret","set","H_ESC",$vEsc); $null = EnvCli @("secret","set","H_ESC2",$vEsc2)
+  $null = EnvCli @("secret","set","H_PLAIN",$vPlain,"--plain")
   $off = @{ ENVPIN_SECURITY = "off" }
   # ---------- pipe (non-TTY) ----------
   foreach ($sec in @($null, "off")) {
     $ee = @{}; if ($sec) { $ee = $off }
     $r = EnvCli @("show") $null $ee; Check "show sec=${sec}: no raw ESC" ($r.Out -notmatch $ER) ($r.Out -replace $ER,'<ESC>')
     Check "show sec=${sec}: ESC visible as \x1b" ($r.Out -match [regex]::Escape('\x1b'))
-    $r = EnvCli @("secrets","history","H_ESC") $null $ee; Check "history H_ESC sec=${sec}: no raw ESC" ($r.Out -notmatch $ER) ($r.Out -replace $ER,'<ESC>')
-    $r = EnvCli @("secrets","history","H_PLAIN") $null $ee; Check "history H_PLAIN sec=${sec}: no raw ESC" ($r.Out -notmatch $ER) ($r.Out -replace $ER,'<ESC>')
+    $r = EnvCli @("secret","history","H_ESC") $null $ee; Check "history H_ESC sec=${sec}: no raw ESC" ($r.Out -notmatch $ER) ($r.Out -replace $ER,'<ESC>')
+    $r = EnvCli @("secret","history","H_PLAIN") $null $ee; Check "history H_PLAIN sec=${sec}: no raw ESC" ($r.Out -notmatch $ER) ($r.Out -replace $ER,'<ESC>')
     $r = EnvCli @("show","--search","H_") $null $ee; Check "show --search sec=${sec} no raw ESC" ($r.Out -notmatch $ER)
   }
-  $r = EnvCli @("secrets","get","H_ESC"); Check "get masked (sensitive, security on) piped: sanitized, no raw ESC" ($r.Out -notmatch $ER -and $r.Out -match '\\x1b') ($r.Out -replace $ER,'<ESC>')
-  $r = EnvCli @("secrets","get","H_ESC2"); Check "get masked H_ESC2 piped: no raw ESC" ($r.Out -notmatch $ER)
-  $r = EnvCli @("secrets","get","H_ESC") $null $off; Check "get security off piped: exact bytes" ($r.Out -ceq "$vEsc`n") ("[" + ($r.Out -replace $ER,'<ESC>') + "]")
-  $r = EnvCli @("secrets","get","H_ESC2") $null $off; Check "get security off piped H_ESC2: exact bytes" ($r.Out -ceq "$vEsc2`n")
-  $r = EnvCli @("secrets","get","H_PLAIN"); Check "get plain item (security on) piped: exact bytes" ($r.Out -ceq "$vPlain`n") ("[" + ($r.Out -replace $ER,'<ESC>') + "]")
-  foreach ($c in @(@("secrets","get","H_ESC"),@("secrets","get","H_PLAIN"))) {
+  $r = EnvCli @("secret","get","H_ESC"); Check "get masked (sensitive, security on) piped: sanitized, no raw ESC" ($r.Out -notmatch $ER -and $r.Out -match '\\x1b') ($r.Out -replace $ER,'<ESC>')
+  $r = EnvCli @("secret","get","H_ESC2"); Check "get masked H_ESC2 piped: no raw ESC" ($r.Out -notmatch $ER)
+  $r = EnvCli @("secret","get","H_ESC") $null $off; Check "get security off piped: exact bytes" ($r.Out -ceq "$vEsc`n") ("[" + ($r.Out -replace $ER,'<ESC>') + "]")
+  $r = EnvCli @("secret","get","H_ESC2") $null $off; Check "get security off piped H_ESC2: exact bytes" ($r.Out -ceq "$vEsc2`n")
+  $r = EnvCli @("secret","get","H_PLAIN"); Check "get plain item (security on) piped: exact bytes" ($r.Out -ceq "$vPlain`n") ("[" + ($r.Out -replace $ER,'<ESC>') + "]")
+  foreach ($c in @(@("secret","get","H_ESC"),@("secret","get","H_PLAIN"))) {
     foreach ($ee in @(@{}, $off)) {
       $r = EnvCli ($c + "--json") $null $ee; $j = $r.Out | ConvertFrom-Json
       Check ("get --json exact/valid: " + $c[2] + " sec=" + $ee.ENVPIN_SECURITY) ($r.Out -notmatch $ER -and ($j.value -ceq $vPlain -or $j.value -ceq $vEsc -or $j.masked)) $r.Out
     }
   }
-  $j = (EnvCli @("secrets","get","H_ESC","--json") $null $off).Out | ConvertFrom-Json; Check "get --json security off: exact value" ($j.value -ceq $vEsc)
-  $j = (EnvCli @("secrets","get","H_PLAIN","--json")).Out | ConvertFrom-Json; Check "get --json plain: exact value" ($j.value -ceq $vPlain)
+  $j = (EnvCli @("secret","get","H_ESC","--json") $null $off).Out | ConvertFrom-Json; Check "get --json security off: exact value" ($j.value -ceq $vEsc)
+  $j = (EnvCli @("secret","get","H_PLAIN","--json")).Out | ConvertFrom-Json; Check "get --json plain: exact value" ($j.value -ceq $vPlain)
   $j = (EnvCli @("show","--json") $null $off).Out | ConvertFrom-Json; Check "show --json sec off: exact value" (($j.items | ? key -eq "H_ESC").value -ceq $vEsc)
-  $j = (EnvCli @("secrets","history","H_ESC","--json") $null $off).Out | ConvertFrom-Json; Check "history --json sec off: exact value" ($j.versions[0].value -ceq $vEsc)
+  $j = (EnvCli @("secret","history","H_ESC","--json") $null $off).Out | ConvertFrom-Json; Check "history --json sec off: exact value" ($j.versions[0].value -ceq $vEsc)
   # $(...) emulation: capture via pwsh/cmd? use PowerShell native capture of stdout (a pipe)
-  $env:ENVPIN_SECURITY = "off"; $cap = & $Exe secrets get H_ESC2; Remove-Item Env:ENVPIN_SECURITY
-  Check "PowerShell capture of ep secrets get K gets exact bytes incl ESC" ($cap -ceq $vEsc2) ("[" + ($cap -replace $ER,'<ESC>') + "]")
+  $env:ENVPIN_SECURITY = "off"; $cap = & $Exe secret get H_ESC2; Remove-Item Env:ENVPIN_SECURITY
+  Check "PowerShell capture of ep secret get K gets exact bytes incl ESC" ($cap -ceq $vEsc2) ("[" + ($cap -replace $ER,'<ESC>') + "]")
 
   # ---------- real console (TTY) ----------
-  $pc = Start-InConsole "`"$Exe`" secrets get H_PLAIN" 4; Start-Sleep 2; $scr = [QaCon]::Screen($pc.Id)
+  $pc = Start-InConsole "`"$Exe`" secret get H_PLAIN" 4; Start-Sleep 2; $scr = [QaCon]::Screen($pc.Id)
   "---- console: get H_PLAIN (security on) ----`n$scr"
   Check "TTY get plain: sanitized (literal \x1b visible, not interpreted)" ($scr -match [regex]::Escape('visible\x1b[31mRED\x1b[0m\x1b[2Jend')) $scr
   $pc.WaitForExit(15000) | Out-Null
   $env:ENVPIN_SECURITY = "off"
-  $pc = Start-InConsole "`"$Exe`" secrets get H_ESC2" 4; Start-Sleep 2; $scr = [QaCon]::Screen($pc.Id)
+  $pc = Start-InConsole "`"$Exe`" secret get H_ESC2" 4; Start-Sleep 2; $scr = [QaCon]::Screen($pc.Id)
   "---- console: get H_ESC2 (security off) ----`n$scr"
   Check "TTY get clear sensitive (sec off): sanitized" ($scr -match [regex]::Escape('plainprefix-\x1b[31mred\x1b[0m-tail-tail')) $scr
   $pc.WaitForExit(15000) | Out-Null
@@ -55,7 +55,7 @@ try {
   Check "TTY show (sec off): sanitized" ($scr -match [regex]::Escape('\x1b[31mRED'))
   $pc.WaitForExit(15000) | Out-Null
   Remove-Item Env:ENVPIN_SECURITY
-  $pc = Start-InConsole "`"$Exe`" secrets get H_ESC" 4; Start-Sleep 2; $scr = [QaCon]::Screen($pc.Id); "---- console: get H_ESC masked ----`n$scr"
+  $pc = Start-InConsole "`"$Exe`" secret get H_ESC" 4; Start-Sleep 2; $scr = [QaCon]::Screen($pc.Id); "---- console: get H_ESC masked ----`n$scr"
   Check "TTY get masked: sanitized, shows \x1b[2J literally" ($scr -match [regex]::Escape('\x1b[2J') -and $scr -match '\*{8}') $scr
   $pc.WaitForExit(15000) | Out-Null
   # control: confirm the console helper really sees interpreted output (raw ESC[2J clears the screen)
@@ -66,7 +66,7 @@ try {
   # ---------- copy generations / marker ----------
   while (@(MyHelpers).Count -gt 0) { Start-Sleep 2 }
   $SECRET = "CLIPSECRET-s3cret-Value-12345"
-  $null = EnvCli @("secrets","set","CLIP_KEY",$SECRET); $null = EnvCli @("secrets","set","CLIP_OTHER","other-secret-value-999")
+  $null = EnvCli @("secret","set","CLIP_KEY",$SECRET); $null = EnvCli @("secret","set","CLIP_OTHER","other-secret-value-999")
   $marker = "$env:LOCALAPPDATA\envpin\clipboard-gen"
   Check "no marker before first copy" (-not (Test-Path $marker))
   Set-Clipboard "x"
@@ -112,7 +112,7 @@ try {
   # non-TTY stdin, no EDITOR/VISUAL -> clear error, nothing created
   $r = EnvCli @("notes","add","NPNonTty") "" @{ EDITOR = $null; VISUAL = $null; TEMP = $nt; TMP = $nt }
   Check "Notepad default + non-TTY stdin: clear error mentioning EDITOR" ($r.Code -ne 0 -and $r.Err -match 'EDITOR') "$($r.Out)$($r.Err)"; "  nontty: $($r.Err.Trim())"
-  Check "non-TTY Notepad error: no temp file, nothing saved" ((Get-ChildItem $nt -Force | Measure-Object).Count -eq 0 -and (EnvCli @("secrets","get","NPNonTty")).Code -ne 0)
+  Check "non-TTY Notepad error: no temp file, nothing saved" ((Get-ChildItem $nt -Force | Measure-Object).Count -eq 0 -and (EnvCli @("secret","get","NPNonTty")).Code -ne 0)
   $r = EnvCli @("notes","edit","H_ESC") "" @{ EDITOR = $null; VISUAL = $null }; Check "edit with Notepad default + non-TTY: error" ($r.Code -ne 0); "  edit nontty: $($r.Err.Trim())"
   $r = EnvCli @("notes","add","NPNonTty2") "" @{ EDITOR = "cmd /c exit 0"; VISUAL = $null; TEMP = $nt; TMP = $nt }; "  EDITOR set + non-TTY stdin still runs editor path (no Notepad error): code=$($r.Code) $($r.Err.Trim())"
   Check "EDITOR set + non-TTY does not trigger Notepad error" ($r.Err -notmatch 'Notepad returns')
@@ -133,13 +133,13 @@ exit /b 0
   $scr = [QaCon]::Screen($pc.Id); "---- console while waiting ----`n$scr"
   Check "Notepad path: prompt 'save it and close the window, then press Enter'" ($scr -match 'save it and close the window' -and $scr -match 'press Enter')
   Check "Notepad path: temp file exists while waiting, owner-only" ($tp -and (Test-Path $tp) -and ((icacls $tp) -join ' ') -notmatch 'BUILTIN\\Users|Everyone|Authenticated Users')
-  Check "Notepad path: still waiting after stub exited (nothing saved yet)" ((EnvCli @("secrets","get","NPNote")).Code -ne 0)
+  Check "Notepad path: still waiting after stub exited (nothing saved yet)" ((EnvCli @("secret","get","NPNote")).Code -ne 0)
   [IO.File]::WriteAllText($tp, $body, (New-Object Text.UTF8Encoding($true)))   # the "user" edits and saves (with BOM like Notepad)
   Check "send Enter to console" ([QaCon]::SendEnter($pc.Id))
   for ($i = 0; $i -lt 30; $i++) { Start-Sleep -Milliseconds 300; $scr = [QaCon]::Screen($pc.Id); if ($scr -match 'Created note') { break } }
   "---- console after Enter ----`n$scr"
   Check "Notepad path: note created after Enter" ($scr -match 'Created note "NPNote"') $scr
-  $j = (EnvCli @("secrets","get","NPNote","--json") $null $off).Out | ConvertFrom-Json
+  $j = (EnvCli @("secret","get","NPNote","--json") $null $off).Out | ConvertFrom-Json
   Check "Notepad path: saved body exact (BOM stripped)" ($j.value -ceq $body -and ($j.tags -join ",") -eq "np") ($j | ConvertTo-Json -Compress)
   Check "Notepad path: temp file removed after save" (-not (Test-Path $tp) -and (Get-ChildItem $nt -Force | Measure-Object).Count -eq 0)
   $pc.WaitForExit(40000) | Out-Null
@@ -150,7 +150,7 @@ exit /b 0
   $env:Path = $oldPath; $env:TEMP = $env:TMP = $oldT; if ($oldE) { $env:EDITOR = $oldE }; if ($oldV) { $env:VISUAL = $oldV }
   for ($i = 0; $i -lt 40 -and -not (Test-Path "$log\path.txt"); $i++) { Start-Sleep -Milliseconds 250 }; Start-Sleep 1
   $tp2 = ReadT "$log\path.txt"; $null = [QaCon]::SendEnter($pc.Id); Start-Sleep 2; $scr = [QaCon]::Screen($pc.Id); "---- console empty ----`n$scr"
-  Check "Notepad path: Enter with empty file -> not saved" ($scr -match 'not saved' -and (EnvCli @("secrets","get","NPEmpty")).Code -ne 0)
+  Check "Notepad path: Enter with empty file -> not saved" ($scr -match 'not saved' -and (EnvCli @("secret","get","NPEmpty")).Code -ne 0)
   Check "Notepad path: temp removed on empty" (-not (Test-Path $tp2))
   $pc.WaitForExit(30000) | Out-Null
   # notes edit through the Notepad path
@@ -162,7 +162,7 @@ exit /b 0
   $tp3 = ReadT "$log\path.txt"; $seen = if ($tp3 -and (Test-Path $tp3)) { [IO.File]::ReadAllText($tp3) } else { "" }
   Check "Notepad edit: temp file preloaded with current body" ($seen -match 'np body line1' -and $seen -match 'ü')
   [IO.File]::AppendAllText($tp3, "appended`n"); $null = [QaCon]::SendEnter($pc.Id); Start-Sleep 3; $scr = [QaCon]::Screen($pc.Id)
-  $j = (EnvCli @("secrets","get","NPNote","--json") $null $off).Out | ConvertFrom-Json
+  $j = (EnvCli @("secret","get","NPNote","--json") $null $off).Out | ConvertFrom-Json
   Check "Notepad edit: new version with appended text" ($scr -match 'Updated note' -and $j.value -match 'appended' -and $j.version -eq 2) $scr
   $pc.WaitForExit(30000) | Out-Null
 } finally {

@@ -85,7 +85,7 @@ Write-Host "=== Target=$Target CodePage=$CodePage OutEnc=$OutEnc"
 $markAll = '$AB = ' + "'" + ($AB -join "','") + "'" + '; foreach ($k in $AB) { M $k (VSha $k) }; foreach ($k in ''A_ONLY'',''B_ONLY'',''EXPIRED_AB'',''NOTE_AB'',''LOG_LEVEL'') { M $k (VSha $k) }; M LOADED ([Environment]::GetEnvironmentVariable(''ENVPIN_LOADED'')); M SEC ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'')); M HOOKVAR ([Environment]::GetEnvironmentVariable(''ENVPIN_HOOK''))' + "`n"
 
 # 1 no hook
-foreach ($c in 'load','unload','security off','security on','secrets load') {
+foreach ($c in 'load','unload','security off','security on','secret load') {
   $r = Env-Exe "-w dev $c"
   Chk "nohook[$c]: error mentions shell init + ep run, rc!=0, stdout empty" ($r.Rc -ne 0 -and $r.Err -match 'shell init' -and $r.Err -match 'ep run' -and $r.Out -eq '') "rc=$($r.Rc) err=$($r.Err) out=$($r.Out)"
 }
@@ -125,7 +125,7 @@ $r = Run-Case 'ep load --tag big; M RC $LASTEXITCODE; M BLEN (VLen BIGV); M SLEN
 Chk 'oversized value skipped with warning (key only); small one loaded; rc 0' ($r.M['BLEN'] -eq 'UNSET' -and $r.M['SLEN'] -eq '5' -and $r.Err -match 'skipped BIGV' -and $r.Err -notmatch 'xxxxxxxx' -and $r.M['RC'] -eq '0') $r.Err
 
 # 7 security
-$r = Run-Case ('M S0 (VSha ENVPIN_SECURITY); ep security; ep secrets get AB_HOSTILE; ep secrets get LOG_LEVEL; ep secrets get A_ONLY; ep security off; M RCN $LASTEXITCODE; M SECN ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY''))') "n`n"
+$r = Run-Case ('M S0 (VSha ENVPIN_SECURITY); ep security; ep secret get AB_HOSTILE; ep secret get LOG_LEVEL; ep secret get A_ONLY; ep security off; M RCN $LASTEXITCODE; M SECN ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY''))') "n`n"
 Chk 'security off + "n" on stdin: warning, stays masked, rc!=0' ($r.Err -match 'WARNING' -and $r.M['SECN'] -eq '' -and $r.M['RCN'] -ne '0') "rc=$($r.M['RCN']) sec=$($r.M['SECN']) err=$($r.Err)"
 $outLines = @($r.Out -split "`r?`n")
 Chk 'masking format: sensitive first 4 + 8 stars; <12 chars fully masked; plain shown clear' (($r.Out -match 'it''s\*{8}' -or $r.Out -match 'it\x27s\*{8}') -and $outLines -contains '********' -and $outLines -contains 'debug') $r.Out
@@ -134,20 +134,20 @@ Chk 'security off + empty answer: stays masked' ($r.M['SECE'] -eq '') "sec=$($r.
 $r = Run-Case ('ep security off; M SECX ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY''))') "maybe`n"
 Chk 'security off + "maybe": stays masked' ($r.M['SECX'] -eq '') ''
 $len0 = $global:allOutput.Length
-$r = Run-Case ('ep security off; M RCY $LASTEXITCODE; M SECY ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'')); M CH ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'', ''Process'')); ep secrets get A_ONLY; ep secrets get AB_PCT; ep show --tag a --type secret; ep security on; M SECZ ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'')); ep secrets get A_ONLY') "y`n"
+$r = Run-Case ('ep security off; M RCY $LASTEXITCODE; M SECY ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'')); M CH ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'', ''Process'')); ep secret get A_ONLY; ep secret get AB_PCT; ep show --tag a --type secret; ep security on; M SECZ ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'')); ep secret get A_ONLY') "y`n"
 $global:allOutput = $global:allOutput.Substring(0, $len0)
 Chk 'security off + "y" (process stdin): ENVPIN_SECURITY=off, rc 0, warning shown' ($r.M['SECY'] -eq 'off' -and $r.M['RCY'] -eq '0' -and $r.Err -match 'WARNING') "sec=$($r.M['SECY']) err=$($r.Err)"
-Chk 'after off: secrets get / show print clear values' ($r.Out -match "(?m)^plain-a\r?$" -and $r.Out -match [regex]::Escape('100% $ $1 $@ !!')) $r.Out
+Chk 'after off: secret get / show print clear values' ($r.Out -match "(?m)^plain-a\r?$" -and $r.Out -match [regex]::Escape('100% $ $1 $@ !!')) $r.Out
 Chk 'security on restores masking' ($r.M['SECZ'] -eq '' -and $r.Out -match "(?m)^\*{8}\r?$") $r.Out
 $r = Run-Case ('"y" | ep security off; M RCP $LASTEXITCODE; M SECP ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY''))')
 Chk 'pipeline: "y" | ep security off (BOM-safe)' ($r.M['SECP'] -eq 'off' -and $r.M['RCP'] -eq '0') "sec=$($r.M['SECP']) err=$($r.Err)"
 $r = Run-Case ('ep security off --yes; M SECQ ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'')); ep security status') $null
 Chk '--yes skips prompt' ($r.M['SECQ'] -eq 'off') $r.Err
-$r = Run-Case 'M NEWSEC ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'')); ep secrets get A_ONLY'
+$r = Run-Case 'M NEWSEC ([Environment]::GetEnvironmentVariable(''ENVPIN_SECURITY'')); ep secret get A_ONLY'
 Chk 'a NEW shell starts masked' ($r.M['NEWSEC'] -eq '' -and $r.Out -match "(?m)^\*{8}\r?$") $r.Out
 
 # 8 pass-through
-$r = Run-Case ('ep show version | Out-Null; M V $LASTEXITCODE; ep secrets get NOPE_NOPE 2>$null; M NF $LASTEXITCODE; ep nosuchcmd 2>$null; M BAD $LASTEXITCODE; $j = ep --json show --type secret | ConvertFrom-Json; M JSONOK (@($j).Count -gt 0); $x = ep secrets get LOG_LEVEL; M GETOUT $x')
+$r = Run-Case ('ep show version | Out-Null; M V $LASTEXITCODE; ep secret get NOPE_NOPE 2>$null; M NF $LASTEXITCODE; ep nosuchcmd 2>$null; M BAD $LASTEXITCODE; $j = ep --json show --type secret | ConvertFrom-Json; M JSONOK (@($j).Count -gt 0); $x = ep secret get LOG_LEVEL; M GETOUT $x')
 Chk 'pass-through: exit codes 0 / non-zero / non-zero and stdout piping intact' ($r.M['V'] -eq '0' -and $r.M['NF'] -ne '0' -and $r.M['BAD'] -ne '0' -and $r.M['GETOUT'] -eq 'debug') "V=$($r.M['V']) NF=$($r.M['NF']) BAD=$($r.M['BAD']) GET=$($r.M['GETOUT']) err=$($r.Err)"
 Chk 'pass-through: --json piped to ConvertFrom-Json works' ($r.M['JSONOK'] -eq 'True') "json=$($r.M['JSONOK']) $($r.Err)"
 $r = Run-Case ('ep run --tag a --tag b -- cmd /c "echo %AB_DASHES%"; M R1 $LASTEXITCODE; ep run --tag a --tag b cmd /c "echo %AB_DASHES%"; M R2 $LASTEXITCODE; ep run --tag a cmd /c exit 7; M R3 $LASTEXITCODE; ep run --tag a -- cmd /c exit 4; M R4 $LASTEXITCODE; ep run --tag a pwsh -NoProfile -Command "exit 9"; M R5 $LASTEXITCODE; ep run --tag a -- cmd /c echo -x --y -z')
@@ -157,18 +157,18 @@ $r = Run-Case ('$env:ZZ_PROBE = ''hello''; "one`ntwo" | ep run --tag a -- findst
 Chk 'run: piped stdin reaches the child' ($r.Out -match 'two' -and $r.M['RS'] -eq '0') "$($r.Out) rc=$($r.M['RS']) $($r.Err)"
 
 # 9 piped stdin into other prompts
-$r = Run-Case ('"pipe-value-1" | ep secrets set QA_PIPE --tag qapipe; M RC1 $LASTEXITCODE')
+$r = Run-Case ('"pipe-value-1" | ep secret set QA_PIPE --tag qapipe; M RC1 $LASTEXITCODE')
 $v = GetValue 'dev' 'QA_PIPE'
-Chk 'piped stdin: "value" | secrets set stores exactly the piped value (no BOM)' ([string]::Equals($v, 'pipe-value-1', [StringComparison]::Ordinal) -and $r.M['RC1'] -eq '0') ("stored=[" + ($v.ToCharArray() | % { [int]$_ }) -join ' ' + "] err=" + $r.Err)
-$r = Run-Case ('"y" | ep secrets delete QA_PIPE; M RC2 $LASTEXITCODE')
+Chk 'piped stdin: "value" | secret set stores exactly the piped value (no BOM)' ([string]::Equals($v, 'pipe-value-1', [StringComparison]::Ordinal) -and $r.M['RC1'] -eq '0') ("stored=[" + ($v.ToCharArray() | % { [int]$_ }) -join ' ' + "] err=" + $r.Err)
+$r = Run-Case ('"y" | ep secret delete QA_PIPE; M RC2 $LASTEXITCODE')
 $v = GetValue 'dev' 'QA_PIPE'
-Chk 'piped stdin: "y" | secrets delete deletes' ($null -eq $v -and $r.M['RC2'] -eq '0') "stored=$v rc=$($r.M['RC2']) err=$($r.Err)"
-$r = Run-Case ('"pass-$([char]0xE9)$([char]0x65E5)$([char]0x672C)" | ep secrets set QA_PIPE2; M RC3 $LASTEXITCODE')
+Chk 'piped stdin: "y" | secret delete deletes' ($null -eq $v -and $r.M['RC2'] -eq '0') "stored=$v rc=$($r.M['RC2']) err=$($r.Err)"
+$r = Run-Case ('"pass-$([char]0xE9)$([char]0x65E5)$([char]0x672C)" | ep secret set QA_PIPE2; M RC3 $LASTEXITCODE')
 $v = GetValue 'dev' 'QA_PIPE2'
 $exact = 'pass-' + [char]0xE9 + [char]0x65E5 + [char]0x672C; $noBom = ([string]::Equals($v, $exact, [StringComparison]::Ordinal)) -or ($OutEnc -eq 'default' -and $Target -eq 'powershell' -and $v -and [int][char]$v[0] -ne 0xFEFF)
 Chk 'piped non-ASCII value: no stray BOM (report: value as stored)' ($noBom -and $v.Length -gt 0) ("first=" + $(if ($v) { [int][char]$v[0] } else { 'none' }) + " stored=" + $(if ($v) { ($v.ToCharArray() | % { [int]$_ }) -join ' ' }))
 Write-Host "   INFO non-ASCII stored: $(if ($v) { ($v.ToCharArray() | % { '{0:X}' -f [int]$_ }) -join ' ' })"
-$null = Env-Exe '-w dev secrets delete QA_PIPE2 --yes'
+$null = Env-Exe '-w dev secret delete QA_PIPE2 --yes'
 $r = Run-Case ('"y" | ep export --tag a --tag b; M RC4 $LASTEXITCODE')
 Write-Host "   INFO export piped y: rc=$($r.M['RC4']) out-lines=$(@($r.Out -split "`n").Count) err=$(($r.Err -replace "`r?`n",' | '))"
 Chk '"y" | ep export: works with piped confirmation OR refuses clearly (no stray BOM answer) and never writes values on refusal' (($r.M['RC4'] -eq '0') -or ($r.Err -match '--yes' -and $r.Out -notmatch 'AB_HOSTILE=')) "rc=$($r.M['RC4']) err=$($r.Err)"

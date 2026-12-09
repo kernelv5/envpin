@@ -3,8 +3,8 @@
 fa_start_server
 S=http://127.0.0.1:$PORT; H="Authorization: Bearer $TOK"
 PW=$(sed -n 's/^web_password=//p' $HOME/.envpin/data/admin-token.txt)
-printf 'audit-secret-val-1\n' | ep secrets set AU >/dev/null 2>&1
-ep secrets get AU >/dev/null 2>&1
+printf 'audit-secret-val-1\n' | ep secret set AU >/dev/null 2>&1
+ep secret get AU >/dev/null 2>&1
 curl -s -H "$H" "$S/api/v1/workspaces/default/items/AU?reveal=true" -o /dev/null
 ep run -- true >/dev/null 2>&1
 export ENVPIN_BACKUP_PASSPHRASE=audit-pass-phrase-1
@@ -12,7 +12,7 @@ ep backup -o $T/a.etb >/dev/null 2>&1
 ep restore $T/a.etb --yes >/dev/null 2>&1
 curl -s -X POST -H 'Content-Type: application/json' -d "{\"username\":\"admin\",\"password\":\"$PW\"}" $S/api/v1/auth/login -o /dev/null -c $T/cj
 curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"admin","password":"wrong"}' $S/api/v1/auth/login -o /dev/null
-ep secrets delete AU --yes >/dev/null 2>&1
+ep secret delete AU --yes >/dev/null 2>&1
 echo "### distinct audit actions / results"
 curl -s -H "$H" "$S/api/v1/audit?limit=1000" | python3 -c "
 import sys,json,collections

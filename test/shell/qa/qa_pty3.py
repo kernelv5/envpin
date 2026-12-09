@@ -46,10 +46,10 @@ def run(cmd, inp=""):
     return subprocess.run(cmd, input=inp, text=True, env=base, capture_output=True)
 
 def setsecret(k, v):
-    run([Q + "/bin/ep", "-w", "dev", "secrets", "set", k, "--tag", "exo"], v + "\n")
+    run([Q + "/bin/ep", "-w", "dev", "secret", "set", k, "--tag", "exo"], v + "\n")
 
 def delsecret(k):
-    run([Q + "/bin/ep", "-w", "dev", "secrets", "delete", k, "--yes"])
+    run([Q + "/bin/ep", "-w", "dev", "secret", "delete", k, "--yes"])
 
 open(Q + "/inputrc", "w").write('"x": "touch %s\\n"\n' % mk("pwn_inputrc"))
 

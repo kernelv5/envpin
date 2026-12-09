@@ -42,7 +42,7 @@ function ep {
 
     $hooked = $false
     if ($cmd -ceq 'load' -or $cmd -ceq 'unload' -or $cmd -ceq 'security') { $hooked = $true }
-    elseif (($cmd -ceq 'secret' -or $cmd -ceq 'secrets') -and ($sub -ceq 'load' -or $sub -ceq 'unload')) { $hooked = $true }
+    elseif ($cmd -ceq 'secret' -and ($sub -ceq 'load' -or $sub -ceq 'unload')) { $hooked = $true }
 
     if (-not $hooked) {
         if ($MyInvocation.ExpectingInput) { $input | & $exe.Source @args } else { & $exe.Source @args }

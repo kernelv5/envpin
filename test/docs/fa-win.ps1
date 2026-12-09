@@ -29,28 +29,28 @@ try {
   "--- README quick start (PowerShell) hook + load"
   Invoke-Expression (& ep shell init powershell | Out-String)
   'x' | Out-Null
-  ep secrets set DB_PASSWORD s3cr3t-value --tag backend
+  ep secret set DB_PASSWORD s3cr3t-value --tag backend
   ep load --tag backend
   "DB_PASSWORD loaded length: " + $env:DB_PASSWORD.Length
   ep unload
   "after unload: [" + $env:DB_PASSWORD + "]"
   "--- L5: `$? after failed envpin command with hook"
-  ep secrets get NOPE 2>$null; $q=$?; $l=$LASTEXITCODE; "secrets get NOPE: `$?=$q LASTEXITCODE=$l"
+  ep secret get NOPE 2>$null; $q=$?; $l=$LASTEXITCODE; "secret get NOPE: `$?=$q LASTEXITCODE=$l"
   ep run -- cmd /c exit 7 2>$null; $q=$?; $l=$LASTEXITCODE; "run exit 7: `$?=$q LASTEXITCODE=$l"
   "--- L9: non-ASCII piped text"
-  "caf" + [char]0xE9 + "-value-12345" | ep secrets set UNI 2>$null | Out-Null
+  "caf" + [char]0xE9 + "-value-12345" | ep secret set UNI 2>$null | Out-Null
   $o = ep run -- cmd /c "echo %UNI%" 2>&1
   "default OutputEncoding=" + $OutputEncoding.EncodingName + " ; stored value via run (redacted shows key only), checking raw via security off:"
   ep security off --yes 2>$null | Out-Null
-  ep secrets get UNI
+  ep secret get UNI
   $OutputEncoding = [Text.Encoding]::UTF8
-  "caf" + [char]0xE9 + "-value-12345" | ep secrets set UNI2 2>$null | Out-Null
-  "with UTF8 OutputEncoding:"; ep secrets get UNI2
+  "caf" + [char]0xE9 + "-value-12345" | ep secret set UNI2 2>$null | Out-Null
+  "with UTF8 OutputEncoding:"; ep secret get UNI2
   ep security on 2>$null | Out-Null
   "--- agent Route B (PowerShell, no client config file): run-only token on ai-agent"
   ep workspace new ai-agent | Out-Null; ep user add ai-agent | Out-Null; ep user grant ai-agent ai-agent --read | Out-Null
-  "db-pass-value-123" | ep -w ai-agent secrets set DB_PASSWORD 2>$null | Out-Null
-  "sk-stripe-value-99" | ep -w ai-agent secrets set STRIPE_KEY --tag backend 2>$null | Out-Null
+  "db-pass-value-123" | ep -w ai-agent secret set DB_PASSWORD 2>$null | Out-Null
+  "sk-stripe-value-99" | ep -w ai-agent secret set STRIPE_KEY --tag backend 2>$null | Out-Null
   $out = ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop" 2>&1 | Out-String
   $at = [regex]::Match($out,'epk_[A-Za-z0-9_-]+').Value
   Remove-Item "$env:USERPROFILE\.envpin\config.yaml"

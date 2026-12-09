@@ -101,8 +101,8 @@ chk "C2 load with a tag nobody has => 0 loaded, no ENVPIN_LOADED" $([ "$(m L)" =
 ############ Criterion 3: masking + security off per session ############
 # shell A turns it off; shell B (same kind, started BEFORE A turned it off, running concurrently) must stay masked; new shell C masked afterwards.
 rm -f "$WORK/sync"/*
-CODEA='M A0 "$(ep secrets get ACC_SHOWME)"; ep security off <<< y; M ARC $?; M A_SEC "$(val ENVPIN_SECURITY)"; : > "'"$WORK"'/sync/a.ready"; t=0; while [ ! -e "'"$WORK"'/sync/b.done" ] && [ $t -lt 300 ]; do sleep 0.1; t=$((t+1)); done; M A_GET "$(ep secrets get ACC_SHOWME)"; M A_SHOW "$(ep show --tag s | tail -1)"; M A_EXPORTED "$(python3 -c "import os;print(os.environ.get(\"ENVPIN_SECURITY\",\"UNSET\"))")"; ep security on; M A_SEC_ON "$(val ENVPIN_SECURITY)"; M A_GET_ON "$(ep secrets get ACC_SHOWME)"'
-CODEB='M B0 "$(ep secrets get ACC_SHOWME)"; : > "'"$WORK"'/sync/b.started"; t=0; while [ ! -e "'"$WORK"'/sync/a.ready" ] && [ $t -lt 300 ]; do sleep 0.1; t=$((t+1)); done; M B_SEC "$(val ENVPIN_SECURITY)"; M B_GET "$(ep secrets get ACC_SHOWME)"; M B_SHOW "$(ep show --tag s | tail -1)"; : > "'"$WORK"'/sync/b.done"'
+CODEA='M A0 "$(ep secret get ACC_SHOWME)"; ep security off <<< y; M ARC $?; M A_SEC "$(val ENVPIN_SECURITY)"; : > "'"$WORK"'/sync/a.ready"; t=0; while [ ! -e "'"$WORK"'/sync/b.done" ] && [ $t -lt 300 ]; do sleep 0.1; t=$((t+1)); done; M A_GET "$(ep secret get ACC_SHOWME)"; M A_SHOW "$(ep show --tag s | tail -1)"; M A_EXPORTED "$(python3 -c "import os;print(os.environ.get(\"ENVPIN_SECURITY\",\"UNSET\"))")"; ep security on; M A_SEC_ON "$(val ENVPIN_SECURITY)"; M A_GET_ON "$(ep secret get ACC_SHOWME)"'
+CODEB='M B0 "$(ep secret get ACC_SHOWME)"; : > "'"$WORK"'/sync/b.started"; t=0; while [ ! -e "'"$WORK"'/sync/a.ready" ] && [ $t -lt 300 ]; do sleep 0.1; t=$((t+1)); done; M B_SEC "$(val ENVPIN_SECURITY)"; M B_GET "$(ep secret get ACC_SHOWME)"; M B_SHOW "$(ep show --tag s | tail -1)"; : > "'"$WORK"'/sync/b.done"'
 startcase() { # name code -> background; output files $WORK/o.name $WORK/e.name
   local f="$WORK/case.$1.sh"
   { echo 'M() { printf "M:%s=%s\n" "$1" "$2"; }'; echo 'val() { eval "printf %s \"\${$1-UNSET}\""; }'; echo "eval \"\$(ep shell init $SH)\""; printf '%s\n' "$2"; } > "$f"
@@ -119,9 +119,9 @@ chk "C3 shell A: security off (confirmed via here-string) reveals clear value to
 chk "C3 shell A: ENVPIN_SECURITY is not exported to children (session variable only)" $([ "$(ma A_EXPORTED)" = UNSET ] || [ "$(ma A_EXPORTED)" = off ]; echo $?) "exported=$(ma A_EXPORTED)"
 chk "C3 concurrent shell B (same kind, open at the same time) stays masked and has no ENVPIN_SECURITY" $([ "$(mb B_GET)" = 'show********' ] && [ "$(mb B_SEC)" = UNSET ] && ! printf '%s' "$OB" | grep -q 'showme-secret-value-123'; echo $?) "B_GET=$(mb B_GET) B_SEC=$(mb B_SEC) B_SHOW=$(mb B_SHOW)"
 chk "C3 shell A: security on restores masking" $([ "$(ma A_GET_ON)" = 'show********' ] && [ "$(ma A_SEC_ON)" = UNSET ]; echo $?) "on=$(ma A_GET_ON) sec=$(ma A_SEC_ON)"
-runcase 'M NEWSEC "$(val ENVPIN_SECURITY)"; ep secrets get ACC_SHOWME; ep show --tag s'
+runcase 'M NEWSEC "$(val ENVPIN_SECURITY)"; ep secret get ACC_SHOWME; ep show --tag s'
 chk "C3 a NEW shell afterwards starts masked (get and show)" $([ "$(m NEWSEC)" = UNSET ] && printf '%s\n' "$COUT" | grep -qx 'show\*\*\*\*\*\*\*\*' && ! printf '%s' "$COUT" | grep -q 'showme-secret-value-123'; echo $?) "$COUT"
-runcase 'ep secrets get ACC_SHOWME; ep show --tag s' ; BASEOUT="$COUT"
+runcase 'ep secret get ACC_SHOWME; ep show --tag s' ; BASEOUT="$COUT"
 chk "C3 'show' table masks by default and says nothing in clear" $(! printf '%s' "$BASEOUT" | grep -q 'showme-secret-value-123' && printf '%s' "$BASEOUT" | grep -q 'show\*\*\*\*\*\*\*\*'; echo $?) "$BASEOUT"
 # security off without confirmation / decline does nothing
 runcase 'ep security off <<< n; M RC $?; M SEC "$(val ENVPIN_SECURITY)"'
@@ -162,7 +162,7 @@ chk "C6 run-only: multi-line value (whole and split at line boundary) does not a
 chk "C6 run-only: output shows redaction markers for both stdout and stderr" $([ "$(printf '%s' "$COUT" | grep -c 'REDACTED:ACC_RUN_SPLIT')" -ge 1 ] && [ "$(printf '%s' "$CERR" | grep -c 'REDACTED:ACC_RUN_SPLIT')" -ge 1 ]; echo $?) "out=$COUT err=$CERR"
 echo "   INFO per-line echo of a multi-line secret: stdout markers=$(printf '%s' "$COUT" | grep -c 'REDACTED:ACC_RUN_ML') ; leftover lines: $(printf '%s\n%s\n' "$COUT" "$CERR" | grep -cE 'mlline[123]-')"
 # run-only token cannot read values any other way
-TOK="$RT" runcase 'ep secrets get ACC_SHOWME; M G $?; ep load --tag s; M L $?; ep show --tag s; M S $?; ep security off --yes; ep secrets get ACC_SHOWME; M G2 $?'
+TOK="$RT" runcase 'ep secret get ACC_SHOWME; M G $?; ep load --tag s; M L $?; ep show --tag s; M S $?; ep security off --yes; ep secret get ACC_SHOWME; M G2 $?'
 chk "C6 run-only: get/load/show never yield the value (incl. after security off)" $(! printf '%s\n%s\n' "$COUT" "$CERR" | grep -q 'showme-secret-value-123' && [ "$(m G)" != 0 ] && [ "$(m L)" != 0 ]; echo $?) "G=$(m G) L=$(m L) S=$(m S) out=$COUT err=$CERR"
 TOK="$RT" runcase 'ep run --tag run -- sh -c "echo \$ENVPIN_TOKEN"'
 chk "C6 run-only: the token itself is redacted from run output (D19)" $(! printf '%s\n%s' "$COUT" "$CERR" | grep -q "$RT" && printf '%s' "$COUT" | grep -q 'REDACTED'; echo $?) "out=$COUT"

@@ -39,7 +39,7 @@ exit /b 0
   Check "temp file under %TEMP% and removed" ($p.StartsWith($ttemp) -and -not (Test-Path $p))
   Check "no leftover with note text" ((Leftovers "hunter2-is-here").Count -eq 0)
   Check "no leftover files at all" ((Get-ChildItem $ttemp -Force -File | Measure-Object).Count -eq 0)
-  $j = (EnvCli @("secrets","get","Prod runbook","--json") $null $off).Out | ConvertFrom-Json
+  $j = (EnvCli @("secret","get","Prod runbook","--json") $null $off).Out | ConvertFrom-Json
   Check "note stored exact body (LF)" ($j.value -ceq $body1) "got=[$($j.value)]"
   Check "note type/tags/desc" ($j.type -eq "note" -and ($j.tags -join ",") -eq "ops" -and $j.description -eq "the runbook")
   $r = EnvCli @("show"); "---- show ----"; $r.Out
@@ -50,23 +50,23 @@ exit /b 0
   $r = EnvCli @("show","--type","secret"); Check "show --type secret excludes note" ($r.Out -notmatch 'Prod runbook')
   $r = EnvCli @("show","--search","hunter2"); Check "search never matches note body" ($r.Out -match 'No items')
   $r = EnvCli @("show","--search","runbook"); Check "search matches note title/desc" ($r.Out -match 'Prod runbook')
-  $r = EnvCli @("secrets","get","Prod runbook"); Check "get note masked" ($r.Out -notmatch 'hunter2' -and $r.Out -match '\*'); "  get note: $($r.Out.Trim())"
-  $r = EnvCli @("secrets","get","Prod runbook") $null $off; Check "get note security off" ($r.Out -match 'hunter2-is-here')
+  $r = EnvCli @("secret","get","Prod runbook"); Check "get note masked" ($r.Out -notmatch 'hunter2' -and $r.Out -match '\*'); "  get note: $($r.Out.Trim())"
+  $r = EnvCli @("secret","get","Prod runbook") $null $off; Check "get note security off" ($r.Out -match 'hunter2-is-here')
 
   # --- add existing title
   $r = Ed @("notes","add","Prod runbook") "x`n"; Check "add existing -> error, editor not run" ($r.Code -ne 0 -and -not (Test-Path "$w\log\path.txt")) "$($r.Err)"; "  dup: $($r.Err.Trim())"
   # --- add where a secret has that key name
-  $null = EnvCli @("secrets","set","A_SECRET","valuevaluevalue")
+  $null = EnvCli @("secret","set","A_SECRET","valuevaluevalue")
   $r = Ed @("notes","add","A_SECRET") "x`n"; Check "add over a secret -> error" ($r.Code -ne 0); "  add-over-secret: $($r.Err.Trim())"
   # --- editor failure
   $r = Ed @("notes","add","FailNote") "hunter2-fail`n" @{ FAKE_FAIL = "1" }
-  Check "editor exit 3: error, not saved" ($r.Code -ne 0 -and (EnvCli @("secrets","get","FailNote")).Code -ne 0) "$($r.Out)$($r.Err)"; "  fail: $($r.Err.Trim())"
+  Check "editor exit 3: error, not saved" ($r.Code -ne 0 -and (EnvCli @("secret","get","FailNote")).Code -ne 0) "$($r.Out)$($r.Err)"; "  fail: $($r.Err.Trim())"
   Check "editor failure: temp gone" (-not (Test-Path (Get-Content "$w\log\path.txt" -Raw).Trim()) -and (Get-ChildItem $ttemp -Force -File | Measure-Object).Count -eq 0)
   # --- editor leaves empty / unchanged-empty
-  $r = Ed @("notes","add","EmptyNote") $null @{ FAKE_EMPTY = "1" }; Check "empty content -> not saved" ($r.Code -ne 0 -and (EnvCli @("secrets","get","EmptyNote")).Code -ne 0) "$($r.Out)$($r.Err)"; "  empty: $($r.Err.Trim())"
+  $r = Ed @("notes","add","EmptyNote") $null @{ FAKE_EMPTY = "1" }; Check "empty content -> not saved" ($r.Code -ne 0 -and (EnvCli @("secret","get","EmptyNote")).Code -ne 0) "$($r.Out)$($r.Err)"; "  empty: $($r.Err.Trim())"
   Check "empty: temp gone" ((Get-ChildItem $ttemp -Force -File | Measure-Object).Count -eq 0)
-  $r = Ed @("notes","add","NoopNote") $null @{ FAKE_NOOP = "1" }; Check "editor no-op on add -> not saved" ($r.Code -ne 0 -and (EnvCli @("secrets","get","NoopNote")).Code -ne 0) "$($r.Out)$($r.Err)"
-  $r = Ed @("notes","add","WsNote") "   `n`n  `t`n"; Check "whitespace-only -> not saved" ($r.Code -ne 0 -and (EnvCli @("secrets","get","WsNote")).Code -ne 0)
+  $r = Ed @("notes","add","NoopNote") $null @{ FAKE_NOOP = "1" }; Check "editor no-op on add -> not saved" ($r.Code -ne 0 -and (EnvCli @("secret","get","NoopNote")).Code -ne 0) "$($r.Out)$($r.Err)"
+  $r = Ed @("notes","add","WsNote") "   `n`n  `t`n"; Check "whitespace-only -> not saved" ($r.Code -ne 0 -and (EnvCli @("secret","get","WsNote")).Code -ne 0)
   # --- editor missing / bad
   $r = EnvCli @("notes","add","NoEditor") $null @{ EDITOR = "$w\does-not-exist.exe"; VISUAL = $null; TEMP = $ttemp; TMP = $ttemp }
   Check "missing editor friendly + temp gone" ($r.Code -ne 0 -and $r.Err -match 'editor' -and (Get-ChildItem $ttemp -Force -File | Measure-Object).Count -eq 0) "$($r.Err)"; "  noeditor: $($r.Err.Trim())"
@@ -88,21 +88,21 @@ exit /b 0
   Check "edit code 0 -> version 2" ($r.Code -eq 0 -and $r.Out -match 'version 2') "$($r.Out)$($r.Err)"; "  edit out: $($r.Out.Trim())"
   $seen = [IO.File]::ReadAllText("$w\log\seen.txt"); Check "edit: editor saw current body" ($seen -match 'hunter2-is-here' -and $seen -match 'ü') "seen=[$seen]"
   Check "edit: temp gone, no leftovers" ((Get-ChildItem $ttemp -Force -File | Measure-Object).Count -eq 0)
-  $j = (EnvCli @("secrets","get","Prod runbook","--json") $null $off).Out | ConvertFrom-Json
+  $j = (EnvCli @("secret","get","Prod runbook","--json") $null $off).Out | ConvertFrom-Json
   Check "edit kept tags/desc, new body" (($j.tags -join ",") -eq "ops" -and $j.description -eq "the runbook" -and $j.value -ceq "# Runbook v2`nupdated`n") ($j | ConvertTo-Json -Compress)
-  $r = EnvCli @("secrets","history","Prod runbook") $null $off; "---- note history ----"; $r.Out
-  $r = EnvCli @("secrets","rollback","Prod runbook","--version","1"); Check "note rollback" ($r.Code -eq 0)
-  Check "note rolled back content" ((EnvCli @("secrets","get","Prod runbook") $null $off).Out -match 'hunter2-is-here')
+  $r = EnvCli @("secret","history","Prod runbook") $null $off; "---- note history ----"; $r.Out
+  $r = EnvCli @("secret","rollback","Prod runbook","--version","1"); Check "note rollback" ($r.Code -eq 0)
+  Check "note rolled back content" ((EnvCli @("secret","get","Prod runbook") $null $off).Out -match 'hunter2-is-here')
   # no change
   $r = Ed @("notes","edit","Prod runbook") $null @{ FAKE_NOOP = "1" }; Check "edit no change -> not saved msg, exit 0" ($r.Code -eq 0 -and $r.Out -match 'No changes') "$($r.Out)$($r.Err)"
-  $v = ((EnvCli @("secrets","history","Prod runbook","--json")).Out | ConvertFrom-Json).versions.Count
+  $v = ((EnvCli @("secret","history","Prod runbook","--json")).Out | ConvertFrom-Json).versions.Count
   Check "edit no change: no new version" ($v -eq 3) "versions=$v"
   # edit with tag
-  $r = Ed @("notes","edit","Prod runbook","--tag","ops","--tag","docs") $null @{ FAKE_NOOP = "1" }; $j = (EnvCli @("secrets","get","Prod runbook","--json")).Out | ConvertFrom-Json
+  $r = Ed @("notes","edit","Prod runbook","--tag","ops","--tag","docs") $null @{ FAKE_NOOP = "1" }; $j = (EnvCli @("secret","get","Prod runbook","--json")).Out | ConvertFrom-Json
   Check "edit --tag replaces tags (metadata-only edit saved)" (($j.tags -join ",") -eq "ops,docs") ($j | ConvertTo-Json -Compress)
   # CRLF / BOM editor output (Notepad style)
   [IO.File]::WriteAllText("$w\body.txt", "line one`r`nline two`r`n", (New-Object Text.UTF8Encoding($true)))
-  $r = Ed @("notes","edit","Prod runbook") $null; $j = (EnvCli @("secrets","get","Prod runbook","--json") $null $off).Out | ConvertFrom-Json
+  $r = Ed @("notes","edit","Prod runbook") $null; $j = (EnvCli @("secret","get","Prod runbook","--json") $null $off).Out | ConvertFrom-Json
   Check "CRLF+BOM normalized on save" ($j.value -ceq "line one`nline two`n") ("[" + ($j.value -replace "`r","\r" -replace "`n","\n") + "]")
   # edit errors
   $r = Ed @("notes","edit","Nope note") "x`n"; Check "edit missing -> friendly" ($r.Code -ne 0 -and $r.Err -match 'not found'); "  edit missing: $($r.Err.Trim())"
@@ -117,7 +117,7 @@ exit /b 0
   $r = Ed @("notes","edit","JsonNote","--json") $null @{ FAKE_NOOP = "1" }; Check "notes edit no change --json valid" (($r.Out | ConvertFrom-Json).changed -eq $false) $r.Out
   # --workspace
   $null = EnvCli @("workspace","new","dev")
-  $r = Ed @("notes","add","DevNote","-w","dev") "dev body`n"; Check "notes add --workspace dev" ($r.Code -eq 0 -and (EnvCli @("secrets","get","DevNote","-w","dev")).Code -eq 0 -and (EnvCli @("secrets","get","DevNote")).Code -ne 0)
+  $r = Ed @("notes","add","DevNote","-w","dev") "dev body`n"; Check "notes add --workspace dev" ($r.Code -eq 0 -and (EnvCli @("secret","get","DevNote","-w","dev")).Code -eq 0 -and (EnvCli @("secret","get","DevNote")).Code -ne 0)
   $r = Ed @("notes","edit","DevNote","-w","dev") "dev body 2`n"; Check "notes edit --workspace dev" ($r.Code -eq 0)
   $r = Ed @("notes","add","X","-w","nosuch") "x`n"; Check "notes add nonexistent workspace" ($r.Code -ne 0 -and -not (Test-Path "$w\log\path.txt")) "$($r.Err)"; "  note nows: $($r.Err.Trim())"
   # 1MB+ note body
@@ -126,7 +126,7 @@ exit /b 0
   $ro = ((EnvCli @("token","create","--user","admin","--read-only","--json")).Out | ConvertFrom-Json).token
   $run = ((EnvCli @("token","create","--user","admin","--run-only","--json")).Out | ConvertFrom-Json).token
   $r = Ed @("notes","edit","Prod runbook") "ro attempt`n" @{ ENVPIN_TOKEN = $ro }; Check "read-only notes edit denied, temp gone" ($r.Code -ne 0 -and (Get-ChildItem $ttemp -Force -File | Measure-Object).Count -eq 0) "$($r.Out)$($r.Err)"; "  ro edit: $($r.Err.Trim())"
-  $r = Ed @("notes","add","RoNote") "ro attempt`n" @{ ENVPIN_TOKEN = $ro }; Check "read-only notes add denied, nothing saved" ($r.Code -ne 0 -and (EnvCli @("secrets","get","RoNote")).Code -ne 0); "  ro add: $($r.Err.Trim())"
+  $r = Ed @("notes","add","RoNote") "ro attempt`n" @{ ENVPIN_TOKEN = $ro }; Check "read-only notes add denied, nothing saved" ($r.Code -ne 0 -and (EnvCli @("secret","get","RoNote")).Code -ne 0); "  ro add: $($r.Err.Trim())"
   $r = Ed @("notes","edit","Prod runbook") "run attempt`n" @{ ENVPIN_TOKEN = $run }; Check "run-only notes edit: no body to editor" ($r.Code -ne 0 -and -not (Test-Path "$w\log\seen.txt")) "$($r.Out)$($r.Err)"
   # server-side: note text not on disk in clear
   $dd = "$env:APPDATA\envpin"; $hits = Get-ChildItem $dd -Recurse -File | ? { (Select-String -Path $_.FullName -Pattern 'hunter2-is-here','jsonbody-xyz' -SimpleMatch -Quiet) }

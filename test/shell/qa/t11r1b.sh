@@ -44,21 +44,21 @@ chk 'B2 n | security off => stays masked, rc!=0' $([ "$(m SEC)" = UNSET ] && [ "
 runcase 'printf "\n" | ep security off; M SEC "$(val ENVPIN_SECURITY)"'
 chk 'B3 empty line | security off => stays masked' $([ "$(m SEC)" = UNSET ]; echo $?) "sec=$(m SEC) $CERR"
 put QA_DEL1 to-delete
-runcase 'printf "y\n" | ep secrets delete QA_DEL1; M RC $?'
-chk 'B4 y | secrets delete deletes' $([ "$(api_get QA_DEL1)" = "$(printf %s __NONE__ | xxd -p | tr -d '\n')" ] && [ "$(m RC)" = 0 ]; echo $?) "rc=$(m RC) $CERR"
-runcase 'printf "value\n" | ep secrets set QA_SET1; M RC $?'
-chk 'B5 value | secrets set stores exactly "value"' $([ "$(api_get QA_SET1)" = "$(hex value)" ]; echo $?) "stored=$(api_get QA_SET1) $CERR"
-runcase 'printf "value" | ep secrets set QA_SET2; M RC $?'
+runcase 'printf "y\n" | ep secret delete QA_DEL1; M RC $?'
+chk 'B4 y | secret delete deletes' $([ "$(api_get QA_DEL1)" = "$(printf %s __NONE__ | xxd -p | tr -d '\n')" ] && [ "$(m RC)" = 0 ]; echo $?) "rc=$(m RC) $CERR"
+runcase 'printf "value\n" | ep secret set QA_SET1; M RC $?'
+chk 'B5 value | secret set stores exactly "value"' $([ "$(api_get QA_SET1)" = "$(hex value)" ]; echo $?) "stored=$(api_get QA_SET1) $CERR"
+runcase 'printf "value" | ep secret set QA_SET2; M RC $?'
 chk 'B5b value without trailing newline stored exactly' $([ "$(api_get QA_SET2)" = "$(hex value)" ]; echo $?) "stored=$(api_get QA_SET2) $CERR"
 NA=$(printf 'e\xc3\xa9 \xe6\x97\xa5\xe6\x9c\xac \xf0\x9f\x98\x80')
-runcase 'printf "e\303\251 \346\227\245\346\234\254 \360\237\230\200\n" | ep secrets set QA_NA1; M RC $?'
+runcase 'printf "e\303\251 \346\227\245\346\234\254 \360\237\230\200\n" | ep secret set QA_NA1; M RC $?'
 chk 'B6 piped non-ASCII (e-acute, CJK, emoji) stored exactly' $([ "$(api_get QA_NA1)" = "$(hex "$NA")" ]; echo $?) "stored=$(api_get QA_NA1) expected=$(hex "$NA")"
 BM=$(printf 'ab\xef\xbb\xbfcd')
-runcase 'printf "ab\357\273\277cd\n" | ep secrets set QA_BOM1; M RC $?'
+runcase 'printf "ab\357\273\277cd\n" | ep secret set QA_BOM1; M RC $?'
 chk 'B7 U+FEFF in the MIDDLE preserved' $([ "$(api_get QA_BOM1)" = "$(hex "$BM")" ]; echo $?) "stored=$(api_get QA_BOM1) expected=$(hex "$BM")"
-for k in QA_SET1 QA_SET2 QA_NA1 QA_BOM1; do "$BIN/ep" -w dev secrets delete $k --yes >/dev/null 2>&1 < /dev/null; done
+for k in QA_SET1 QA_SET2 QA_NA1 QA_BOM1; do "$BIN/ep" -w dev secret delete $k --yes >/dev/null 2>&1 < /dev/null; done
 CFG="$WORK/login-$RANDOM.yaml"; NOTOKEN=1
-runcase 'unset ENVPIN_SERVER; ep configure --host 127.0.0.1 --port '"$PORT"' --scheme http --yes >/dev/null; printf "%s\n" "'"$TOKEN"'" | ep login >/dev/null; M RC $?; export ENVPIN_SERVER='"$BASE"'; unset ENVPIN_TOKEN; M GOT "$(ep secrets get LOG_LEVEL)"'
+runcase 'unset ENVPIN_SERVER; ep configure --host 127.0.0.1 --port '"$PORT"' --scheme http --yes >/dev/null; printf "%s\n" "'"$TOKEN"'" | ep login >/dev/null; M RC $?; export ENVPIN_SERVER='"$BASE"'; unset ENVPIN_TOKEN; M GOT "$(ep secret get LOG_LEVEL)"'
 chk 'B8 piped token | login accepted + stored' $([ "$(m RC)" = 0 ] && [ "$(m GOT)" = debug ]; echo $?) "rc=$(m RC) got=$(m GOT) $CERR"
 chk 'B8b login never prints the token' $(! printf '%s%s' "$COUT" "$CERR" | grep -qF "$TOKEN"; echo $?) ''
 CFG="$WORK/login-bad-$RANDOM.yaml"
@@ -70,18 +70,18 @@ CFG=''; NOTOKEN=''
 runcase 'ep security off --yes; ep load --tag a --tag b; M RC $?; ep load --verbose --tag a; M SEC "$(val ENVPIN_SECURITY)"'
 np=$(printf '%s\n' "$COUT" | grep -vc '^M:')
 chk 'C1 load AFTER security off: stdout only markers, no values anywhere' $([ "$np" = 0 ] && [ "$(m RC)" = 0 ] && [ "$(m SEC)" = off ] && ! printf '%s\n%s' "$COUT" "$CERR" | grep -qE "pwn|plain-a|plain-b|expired-value|it's a|touch /tmp"; echo $?) "out=$COUT err=$CERR"
-runcase 'ep unload; M RC $?; ep secrets unload; M RC2 $?; M L "$(val ENVPIN_LOADED)"'
+runcase 'ep unload; M RC $?; ep secret unload; M RC2 $?; M L "$(val ENVPIN_LOADED)"'
 np=$(printf '%s\n' "$COUT" | grep -vc '^M:')
 chk 'C2 unload with nothing loaded: rc 0 (both forms), no stdout, stderr only the Unloaded-0 line' $([ "$(m RC)" = 0 ] && [ "$(m RC2)" = 0 ] && [ "$np" = 0 ] && [ "$(printf '%s\n' "$CERR" | grep -vc '^Unloaded 0 secrets\.$')" = 0 ]; echo $?) "out=$COUT err=$CERR"
 # C3 side by side
 S="$WORK/sync-$RANDOM"; mkdir -p "$S"
-runcase 'ep security off --yes; M A_SEC "$(val ENVPIN_SECURITY)"; : > '"$S"'/a.ready; t=0; while [ ! -e '"$S"'/b.done ] && [ $t -lt 600 ]; do sleep 0.1; t=$((t+1)); done; M A_SEC2 "$(val ENVPIN_SECURITY)"; ep secrets get A_ONLY' &
+runcase 'ep security off --yes; M A_SEC "$(val ENVPIN_SECURITY)"; : > '"$S"'/a.ready; t=0; while [ ! -e '"$S"'/b.done ] && [ $t -lt 600 ]; do sleep 0.1; t=$((t+1)); done; M A_SEC2 "$(val ENVPIN_SECURITY)"; ep secret get A_ONLY' &
 APID=$!
 sleep 0.2
 SAVE_ALL="$ALLOUT"
 # second shell uses its own output files
 OWORK="$WORK"; WORK="$OWORK/b"; mkdir -p "$WORK/home"
-runcase 't=0; while [ ! -e '"$S"'/a.ready ] && [ $t -lt 600 ]; do sleep 0.1; t=$((t+1)); done; M B_SEC "$(val ENVPIN_SECURITY)"; ep secrets get A_ONLY; ep secrets get H_PCT; : > '"$S"'/b.done'
+runcase 't=0; while [ ! -e '"$S"'/a.ready ] && [ $t -lt 600 ]; do sleep 0.1; t=$((t+1)); done; M B_SEC "$(val ENVPIN_SECURITY)"; ep secret get A_ONLY; ep secret get H_PCT; : > '"$S"'/b.done'
 BOUT="$COUT"; BERR="$CERR"; WORK="$OWORK"
 wait $APID
 # first case wrote into $WORK/o,e (shared names before WORK swap) - re-read after wait
@@ -90,7 +90,7 @@ chk 'C3 two shells side by side: A off, B stays masked, A stays off' $(printf '%
 # C4 set -u / set -e after init
 runcase 'set -u; ep load --tag a --tag b; M RC $?; ep unload; M RC2 $?; ep security status; M RC3 $?; ep security off --yes; M RC4 $?; ep security on; M RC5 $?; M DONE 1'
 chk 'C4 hook survives set -u (after init)' $([ "$(m RC)" = 0 ] && [ "$(m RC2)" = 0 ] && [ "$(m RC4)" = 0 ] && [ "$(m RC5)" = 0 ] && [ "$(m DONE)" = 1 ] && ! printf '%s' "$CERR" | grep -qiE 'unbound|parameter not set|no such variable'; echo $?) "err=$CERR"
-runcase 'set -e; ep load --tag a --tag b; M RC $?; ep unload; M RC2 $?; ep security status >/dev/null; ep security off --yes; ep security on; ep secrets get LOG_LEVEL; M DONE 1'
+runcase 'set -e; ep load --tag a --tag b; M RC $?; ep unload; M RC2 $?; ep security status >/dev/null; ep security off --yes; ep security on; ep secret get LOG_LEVEL; M DONE 1'
 chk 'C5 hook survives set -e (after init); successful calls do not abort' $([ "$(m RC)" = 0 ] && [ "$(m RC2)" = 0 ] && [ "$(m DONE)" = 1 ]; echo $?) "out=$COUT err=$CERR"
 PRE='set -eu'
 runcase 'ep load --tag a --tag b; M RC $?; ep unload; M RC2 $?; "$(command -v true)"; ep -w nosuchws_zzz load || M FAILRC $?; M DONE 1'

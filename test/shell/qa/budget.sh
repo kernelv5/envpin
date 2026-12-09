@@ -7,10 +7,10 @@ unset ENVPIN_SECURITY ENVPIN_LOADED
 [ "$SH" = zsh ] && setopt sh_word_split 2>/dev/null
 eval "$(ep shell init $SH)"
 E() { command ep "$@"; }
-mk() { head -c "$2" /dev/zero | tr '\0' 'w' >$Q/v.txt; E -w dev secrets set "$1" --tag "$3" <$Q/v.txt >/dev/null 2>&1; }
+mk() { head -c "$2" /dev/zero | tr '\0' 'w' >$Q/v.txt; E -w dev secret set "$1" --tag "$3" <$Q/v.txt >/dev/null 2>&1; }
 envsize() { env -0 | wc -c; }
 sz() { eval "printf %s \"\${$1-}\"" | wc -c; }
-cleanup() { for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do E -w dev secrets delete BG_$i --yes >/dev/null 2>&1 </dev/null; done; E -w dev secrets delete QA_B --yes >/dev/null 2>&1 </dev/null; rm -f $Q/v.txt; }
+cleanup() { for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do E -w dev secret delete BG_$i --yes >/dev/null 2>&1 </dev/null; done; E -w dev secret delete QA_B --yes >/dev/null 2>&1 </dev/null; rm -f $Q/v.txt; }
 
 echo "== 1. 30 x 100000 B secrets (3 MB) -> budget caps, shell stays usable"
 for i in $(seq 1 30); do mk BG_$i 100000 tot; done

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kernelv5/envpin/internal/config"
+	"github.com/kernelv5/envpin/internal/version"
 )
 
 // `ep configure` sets the address and then logs in, in one run.
@@ -98,12 +99,21 @@ func TestConfigureLogsIn(t *testing.T) {
 	})
 }
 
-// `ep secret` is the command; `ep secrets` stays as an alias.
+// `ep secret` is the only name of the group; the old plural is not accepted.
 func TestSecretCommandNames(t *testing.T) {
-	for _, name := range []string{"secret", "secrets"} {
-		out, _ := t09MustRun(t, "", name, "set", "--help")
-		if !strings.Contains(out, "ep secret set <KEY>") {
-			t.Errorf("ep %s set --help: %s", name, out)
-		}
+	out, _ := t09MustRun(t, "", "secret", "set", "--help")
+	if !strings.Contains(out, "ep secret set <KEY>") {
+		t.Errorf("ep secret set --help: %s", out)
+	}
+	if _, _, err := t09Run(t, "", "secrets", "set", "K", "v"); err == nil || !strings.Contains(err.Error(), "unknown command") {
+		t.Errorf("ep secrets set: want an unknown command error, got %v", err)
+	}
+}
+
+// `ep --version` prints the version of this program without contacting a server.
+func TestVersionFlag(t *testing.T) {
+	out, _ := t09MustRun(t, "", "--version")
+	if !strings.HasPrefix(out, "envpin "+version.Version+" (") {
+		t.Errorf("ep --version: %q", out)
 	}
 }

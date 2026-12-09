@@ -5,7 +5,7 @@ $env:ENVPIN_TOKEN = $AdminTok
 Invoke-Expression (& ep shell init powershell | Out-String)
 "PS " + $PSVersionTable.PSVersion
 "hostile" | Out-Null
-ep secrets set H_Q "it's `"q`" `$x ``t värde" --tag h51 --plain | Out-Null
+ep secret set H_Q "it's `"q`" `$x ``t värde" --tag h51 --plain | Out-Null
 ep load --tag h51
 "H_Q=[$env:H_Q]"
 ep unload

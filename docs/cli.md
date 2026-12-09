@@ -28,6 +28,7 @@ These flags work with every command.
 | `--json` | Print machine-readable JSON. Ignored by `load`, `unload` and `security` when they run through the shell hook, and by `run`. |
 | `-w`, `--workspace <name>` | Use this workspace for one call. It does not change the selected workspace. |
 | `--verbose` | More detail. Never prints secret values. |
+| `--version` | Print the version of this `ep` program, for example `envpin 1.2.0 (windows/amd64)`, and exit. It does not contact the server; `ep show version` also shows the server's version. |
 | `-h`, `--help` | Help for the command. |
 
 Example:

@@ -11,7 +11,7 @@ PORT=$((20000 + RANDOM % 15000))
 sleep 2
 TOK=$(sed -n 's/^admin_token=//p' "$HOME/.envpin/data/admin-token.txt")
 printf '127.0.0.1\n%s\n' $PORT | "$T/ep" configure >/dev/null; ENVPIN_TOKEN=$TOK "$T/ep" login >/dev/null
-printf 'abcdefgh1234' | "$T/ep" secrets set K1 >/dev/null
+printf 'abcdefgh1234' | "$T/ep" secret set K1 >/dev/null
 cat > "$T/child.sh" <<'INNER'
 #!/bin/sh
 # direct child: spawns a grandchild then waits

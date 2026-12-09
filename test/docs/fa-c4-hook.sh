@@ -2,7 +2,7 @@
 # hook claims: README quick start, L10 pipeline warning (bash vs zsh), load safety (bash and zsh)
 . "$(dirname "$0")/fa-lib.sh"; fa_init
 fa_start_server
-setv() { printf '%s\n' "$2" | ep secrets set "$1" "${@:3}" >/dev/null 2>&1; }
+setv() { printf '%s\n' "$2" | ep secret set "$1" "${@:3}" >/dev/null 2>&1; }
 setv DB_PASSWORD "p@ss \"q\" \$HOME \`id\` it's-1" --tag backend
 setv PATH 'evil-path-value' --tag unsafe
 setv BASH_ENV '/tmp/evil' --tag unsafe
@@ -27,7 +27,7 @@ v=$(ep load --tag backend 2>&1); echo "dollar-paren: DB_PASSWORD=[${DB_PASSWORD-
 echo y | ep security off 2>&1 >/dev/null; ep security 2>&1 | head -1
 ep security off <<< y 2>&1 | tail -1; ep security 2>&1 | head -1
 ep security on 2>&1 | tail -1
-ep security off --yes 2>&1 | tail -1; ep security 2>&1|head -1; ep secrets get DB_PASSWORD 2>&1
+ep security off --yes 2>&1 | tail -1; ep security 2>&1|head -1; ep secret get DB_PASSWORD 2>&1
 ep security on >/dev/null 2>&1
 echo "--- ENVPIN_* set by user cannot be overwritten; json flag ignored with hook:"
 ep load --json --tag backend 2>&1; ep unload >/dev/null 2>&1

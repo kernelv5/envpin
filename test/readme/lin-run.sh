@@ -21,7 +21,7 @@ TOK=$(sed -n 's/^admin_token=//p' "$(find "$HOME" -name admin-token.txt | head -
 echo "$TOK" | ep login; echo rc=$?
 ep ping; echo rc=$?
 eval "$(ep shell init $SH)"
-ep secrets set DB_PASSWORD s3cr3t-value --tag backend; echo rc=$?
+ep secret set DB_PASSWORD s3cr3t-value --tag backend; echo rc=$?
 ep load --tag backend; echo rc=$?
 echo "DB_PASSWORD=[$DB_PASSWORD]"
 ep unload; echo "after unload [$DB_PASSWORD]"

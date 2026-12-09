@@ -613,7 +613,7 @@ func TestRealHooks(t *testing.T) {
 				// D24: protected names are never set (nothing redirected, no code run, masking stays on).
 				step("sys_before", d.dump(unchangedKeys...), d.env("ENVPIN_LOADED"))
 				step("sys_load", d.run("load", "--tag", "sys"))
-				step("sys_after", d.dump(unchangedKeys...), d.dump("SYS_OK"), d.env("ENVPIN_LOADED"), d.run("security", "status"), d.run("-w", "dev", "secrets", "get", "A_ONLY"))
+				step("sys_after", d.dump(unchangedKeys...), d.dump("SYS_OK"), d.env("ENVPIN_LOADED"), d.run("security", "status"), d.run("-w", "dev", "secret", "get", "A_ONLY"))
 				step("sys_unload", d.run("unload"), d.dump("SYS_OK"))
 				// D24 sizes: oversize values are skipped, later commands still run.
 				step("big_load", d.run("load", "--tag", "big"), d.dump("BIG_SMALL", "BIG_MID", "BIG_HUGE"), d.direct("security", "status"), d.run("unload"),
@@ -844,15 +844,14 @@ func countLines(lines []string, sub string) int {
 	return n
 }
 
-// `ep secret load|unload` go through the hook under both names of the group: `secret` and the
-// older `secrets`.
+// `ep secret load|unload` go through the hook.
 func TestRealSecretsLoadUnload(t *testing.T) {
-	probe := exec.Command(filepath.Join(realBin, exeName()), "secrets", "load", "--help")
+	probe := exec.Command(filepath.Join(realBin, exeName()), "secret", "load", "--help")
 	if out, err := probe.CombinedOutput(); err != nil || !strings.Contains(string(out), "--tag") {
-		t.Skip("`ep secrets load` is not available yet (the secrets command group is T10)")
+		t.Skip("`ep secret load` is not available yet (the secrets command group is T10)")
 	}
 	for _, sh := range availableShells(t) {
-		for _, group := range []string{"secret", "secrets"} {
+		for _, group := range []string{"secret"} {
 			sh, group := sh, group
 			t.Run(sh.name+"/"+group, func(t *testing.T) { realSecretsLoadUnload(t, sh, group) })
 		}
@@ -902,8 +901,8 @@ var detectCases = []detectCase{
 	{[]string{"security", "off"}, true},
 	{[]string{"security", "on"}, true},
 	{[]string{"security", "status"}, true},
-	{[]string{"secrets", "load"}, true},
-	{[]string{"secrets", "unload"}, true},
+	{[]string{"secret", "load"}, true},
+	{[]string{"secret", "unload"}, true},
 	{[]string{"load", "--tag", "a", "--tag", "b"}, true},
 	{[]string{"load", "--verbose"}, true},
 	{[]string{"--json", "load"}, true},
@@ -914,9 +913,9 @@ var detectCases = []detectCase{
 	{[]string{"-wdev", "load"}, true},
 	{[]string{"-w=dev", "load"}, true},
 	{[]string{"--json", "-w", "dev", "--verbose", "unload"}, true},
-	{[]string{"-w", "dev", "secrets", "load"}, true},
-	{[]string{"secrets", "-w", "dev", "load"}, true},
-	{[]string{"--json", "secrets", "--workspace=dev", "unload"}, true},
+	{[]string{"-w", "dev", "secret", "load"}, true},
+	{[]string{"secret", "-w", "dev", "load"}, true},
+	{[]string{"--json", "secret", "--workspace=dev", "unload"}, true},
 	{[]string{"security", "off", "--yes"}, true},
 	{[]string{"-w", "load", "load"}, true}, // the first "load" is the value of -w
 	// passed straight through
@@ -929,15 +928,16 @@ var detectCases = []detectCase{
 	{[]string{"run", "--", "load"}, false},
 	{[]string{"run", "--tag", "x", "--", "security", "off"}, false},
 	{[]string{"secrets"}, false},
-	{[]string{"secrets", "get", "load"}, false},
-	{[]string{"secrets", "set", "KEY"}, false},
+	{[]string{"secrets", "load"}, false}, // the old plural is not a command any more
+	{[]string{"secret", "get", "load"}, false},
+	{[]string{"secret", "set", "KEY"}, false},
 	{[]string{"workspace", "select", "load"}, false},
 	{[]string{"-w", "load", "show"}, false}, // "load" is the value of -w
 	{[]string{"--workspace", "security", "status"}, false},
 	{[]string{"load", "--help"}, false},
 	{[]string{"load", "-h"}, false},
 	{[]string{"security", "--help"}, false},
-	{[]string{"secrets", "load", "--help"}, false},
+	{[]string{"secret", "load", "--help"}, false},
 	{[]string{"--help"}, false},
 	{[]string{"help", "load"}, false},
 	{[]string{"shell", "init", "bash"}, false},
@@ -1028,7 +1028,7 @@ func TestHookProtocol(t *testing.T) {
 				// reset the variables, then show that a failing call evaluates nothing.
 				step("eval_reset", d.unsetenv("FAKE_A"), d.unsetenv("FAKE_B"), d.unsetenv("FAKE_C"))
 				step("eval_fail", d.setenv("ENVPIN_FAKE_STDOUT_FILE", codeFile), d.setenv("ENVPIN_FAKE_EXIT", "7"),
-					d.run("load"), d.run("security", "off"), d.run("secrets", "unload"), d.dump("FAKE_A", "FAKE_B", "FAKE_C"))
+					d.run("load"), d.run("security", "off"), d.run("secret", "unload"), d.dump("FAKE_A", "FAKE_B", "FAKE_C"))
 				// 3. pass-through: exit code propagates, stdout is printed not evaluated.
 				step("pass_exit", d.setenv("ENVPIN_FAKE_EXIT", "9"), d.run("show"), d.run("ping", "x"))
 				step("pass_noeval", d.setenv("ENVPIN_FAKE_EXIT", "0"), d.run("show"), d.dump("FAKE_A", "FAKE_B", "FAKE_C"))

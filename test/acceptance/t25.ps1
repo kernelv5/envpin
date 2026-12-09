@@ -67,11 +67,11 @@ try {
 
   # ---- seed
   $V1 = 'Zx9-ACCEPT-db-password-7731'; $V2 = 'Qk4-ACCEPT-api-key-55120-long'; $V3 = 'short7'
-  & $e secrets set DB_PASSWORD $V1 --tag a --tag b --desc 'DESC-ACCEPT-main-postgres' | Out-Null
-  & $e secrets set API_KEY $V2 --tag a | Out-Null
-  & $e secrets set B_ONLY 'Bb-ACCEPT-only-b-000111' --tag b | Out-Null
-  & $e secrets set SHORTY $V3 --tag a --tag b | Out-Null
-  & $e secrets set LOG_LEVEL debug --plain --tag a --tag b | Out-Null
+  & $e secret set DB_PASSWORD $V1 --tag a --tag b --desc 'DESC-ACCEPT-main-postgres' | Out-Null
+  & $e secret set API_KEY $V2 --tag a | Out-Null
+  & $e secret set B_ONLY 'Bb-ACCEPT-only-b-000111' --tag b | Out-Null
+  & $e secret set SHORTY $V3 --tag a --tag b | Out-Null
+  & $e secret set LOG_LEVEL debug --plain --tag a --tag b | Out-Null
   $seedList = & $e show --json 2>&1 | Out-String
   Add-Result 'seed' ($seedList -match 'DB_PASSWORD' -and $seedList -match 'LOG_LEVEL') 'five secrets created in default workspace'
 
@@ -83,8 +83,8 @@ try {
   $o = & $e show 2>&1 | Out-String
   $masked = ($o -notmatch [regex]::Escape($V1)) -and ($o -match 'Zx9-\*{8}') -and ($o -notmatch [regex]::Escape($V3)) -and ($o -match 'debug')
   Add-Result 'C3 show masks by default' $masked "first4+******** for long value, short value fully masked, non-sensitive clear"
-  $o = & $e secrets get DB_PASSWORD 2>&1 | Out-String
-  Add-Result 'C3 secrets get masks by default' ($o -notmatch [regex]::Escape($V1)) ($o.Trim())
+  $o = & $e secret get DB_PASSWORD 2>&1 | Out-String
+  Add-Result 'C3 secret get masks by default' ($o -notmatch [regex]::Escape($V1)) ($o.Trim())
   $env:ENVPIN_SECURITY = 'off'; $o = & $e show 2>&1 | Out-String; Remove-Item Env:ENVPIN_SECURITY
   Add-Result 'C3 ENVPIN_SECURITY=off reveals in that process env only' ($o -match [regex]::Escape($V1)) 'value visible with the session variable set'
   $o = & $e show 2>&1 | Out-String

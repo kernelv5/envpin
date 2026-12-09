@@ -225,9 +225,8 @@ func putMerged(s *session, key string, u itemUpdate, ex *wire.Item) (*wire.Item,
 
 func newSecretsCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "secret",
-		Aliases: []string{"secrets"},
-		Short:   "Create, read, delete and roll back secrets",
+		Use:   "secret",
+		Short: "Create, read, delete and roll back secrets",
 		Long: `Manage the secrets of the selected workspace (use --workspace for one call).
 Sensitive values are masked on screen unless ENVPIN_SECURITY=off is set for this shell session.`,
 	}

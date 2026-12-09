@@ -15,31 +15,31 @@ D=$(dirname $(find $HOME -name admin-token.txt | head -1)); TOK=$(grep -o 'epk_[
 unset ENVPIN_LISTEN_PORT
 "$EXE" configure --host 127.0.0.1 --port $PORT --yes >/dev/null; echo "$TOK" | "$EXE" login >/dev/null
 ESC=$'\e'
-"$EXE" secrets set H_ESC "${ESC}[2Jabcdefghijklmn" >/dev/null
-"$EXE" secrets set H_ESC2 "plainprefix-${ESC}[31mred${ESC}[0m-tail-tail" >/dev/null
-"$EXE" secrets set H_PLAIN "visible${ESC}[31mRED${ESC}[0m${ESC}[2Jend" --plain >/dev/null
+"$EXE" secret set H_ESC "${ESC}[2Jabcdefghijklmn" >/dev/null
+"$EXE" secret set H_ESC2 "plainprefix-${ESC}[31mred${ESC}[0m-tail-tail" >/dev/null
+"$EXE" secret set H_PLAIN "visible${ESC}[31mRED${ESC}[0m${ESC}[2Jend" --plain >/dev/null
 # pipe mode
 for sec in "" off; do
   ENVPIN_SECURITY=$sec "$EXE" show | grep -q "$ESC"; [ $? = 1 ]; chk "show sec=$sec no raw ESC" $?
-  ENVPIN_SECURITY=$sec "$EXE" secrets history H_ESC | grep -q "$ESC"; [ $? = 1 ]; chk "history sec=$sec no raw ESC" $?
+  ENVPIN_SECURITY=$sec "$EXE" secret history H_ESC | grep -q "$ESC"; [ $? = 1 ]; chk "history sec=$sec no raw ESC" $?
 done
-"$EXE" secrets get H_ESC | grep -q "$ESC"; [ $? = 1 ]; chk "get masked piped: no raw ESC" $?
-"$EXE" secrets get H_ESC | grep -q '\\x1b\[2J'; chk "get masked piped: visible \\x1b" $?
-[ "$(ENVPIN_SECURITY=off "$EXE" secrets get H_ESC2)" = "plainprefix-${ESC}[31mred${ESC}[0m-tail-tail" ]; chk "\$(get) security off: exact bytes incl ESC" $?
-ENVPIN_SECURITY=off "$EXE" secrets get H_ESC2 | od -c | head -3
-[ "$("$EXE" secrets get H_PLAIN)" = "visible${ESC}[31mRED${ESC}[0m${ESC}[2Jend" ]; chk "\$(get) plain item: exact bytes" $?
-[ "$(ENVPIN_SECURITY=off "$EXE" secrets get H_ESC --json | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"],end="")')" = "${ESC}[2Jabcdefghijklmn" ]; chk "get --json exact" $?
-ENVPIN_SECURITY=off "$EXE" secrets get H_ESC2 > $T/f.out; [ "$(cat $T/f.out)" = "plainprefix-${ESC}[31mred${ESC}[0m-tail-tail" ]; chk "redirect to file: exact bytes" $?
+"$EXE" secret get H_ESC | grep -q "$ESC"; [ $? = 1 ]; chk "get masked piped: no raw ESC" $?
+"$EXE" secret get H_ESC | grep -q '\\x1b\[2J'; chk "get masked piped: visible \\x1b" $?
+[ "$(ENVPIN_SECURITY=off "$EXE" secret get H_ESC2)" = "plainprefix-${ESC}[31mred${ESC}[0m-tail-tail" ]; chk "\$(get) security off: exact bytes incl ESC" $?
+ENVPIN_SECURITY=off "$EXE" secret get H_ESC2 | od -c | head -3
+[ "$("$EXE" secret get H_PLAIN)" = "visible${ESC}[31mRED${ESC}[0m${ESC}[2Jend" ]; chk "\$(get) plain item: exact bytes" $?
+[ "$(ENVPIN_SECURITY=off "$EXE" secret get H_ESC --json | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"],end="")')" = "${ESC}[2Jabcdefghijklmn" ]; chk "get --json exact" $?
+ENVPIN_SECURITY=off "$EXE" secret get H_ESC2 > $T/f.out; [ "$(cat $T/f.out)" = "plainprefix-${ESC}[31mred${ESC}[0m-tail-tail" ]; chk "redirect to file: exact bytes" $?
 # TTY mode via script(1)
 tty() { script -qec "$1" /dev/null; }
-out=$(ENVPIN_SECURITY=off tty "$EXE secrets get H_ESC2" | tr -d '\r'); echo "TTY get off: $out" | od -c | head -2
+out=$(ENVPIN_SECURITY=off tty "$EXE secret get H_ESC2" | tr -d '\r'); echo "TTY get off: $out" | od -c | head -2
 printf '%s' "$out" | grep -q "$ESC"; [ $? = 1 ]; chk "TTY get security off: no raw ESC" $?
 printf '%s' "$out" | grep -q 'plainprefix-\\x1b\[31mred\\x1b\[0m-tail-tail'; chk "TTY get security off: sanitized text" $?
-out=$(tty "$EXE secrets get H_PLAIN" | tr -d '\r'); printf '%s' "$out" | grep -q "$ESC"; [ $? = 1 ]; chk "TTY get plain: no raw ESC" $?
+out=$(tty "$EXE secret get H_PLAIN" | tr -d '\r'); printf '%s' "$out" | grep -q "$ESC"; [ $? = 1 ]; chk "TTY get plain: no raw ESC" $?
 printf '%s' "$out" | grep -q 'visible\\x1b\[31mRED'; chk "TTY get plain: sanitized text" $?
-out=$(tty "$EXE secrets get H_ESC" | tr -d '\r'); printf '%s' "$out" | grep -q "$ESC"; [ $? = 1 ]; chk "TTY get masked: no raw ESC" $?
+out=$(tty "$EXE secret get H_ESC" | tr -d '\r'); printf '%s' "$out" | grep -q "$ESC"; [ $? = 1 ]; chk "TTY get masked: no raw ESC" $?
 out=$(ENVPIN_SECURITY=off tty "$EXE show" | tr -d '\r'); printf '%s' "$out" | grep -q "$ESC"; [ $? = 1 ]; chk "TTY show off: no raw ESC" $?
-out=$(ENVPIN_SECURITY=off tty "$EXE secrets history H_ESC2" | tr -d '\r'); printf '%s' "$out" | grep -q "$ESC"; [ $? = 1 ]; chk "TTY history off: no raw ESC" $?
+out=$(ENVPIN_SECURITY=off tty "$EXE secret history H_ESC2" | tr -d '\r'); printf '%s' "$out" | grep -q "$ESC"; [ $? = 1 ]; chk "TTY history off: no raw ESC" $?
 # fake clipboard (xclip)
 mkdir -p $T/bin; cat > $T/bin/xclip <<EOF
 #!/bin/sh
@@ -50,7 +50,7 @@ esac
 EOF
 chmod +x $T/bin/xclip; export PATH=$T/bin:$PATH DISPLAY=:99
 echo "clipboard_clear: 6s" >> $ENVPIN_CLIENT_CONFIG
-"$EXE" secrets set CLIPK "CLIPSECRET-linux-value-12345" >/dev/null
+"$EXE" secret set CLIPK "CLIPSECRET-linux-value-12345" >/dev/null
 M=$HOME/.cache/envpin/clipboard-gen
 [ ! -e $M ]; chk "no marker before copy" $?
 "$EXE" copy CLIPK >$T/o 2>&1; chk "copy (fake xclip)" $? "$(cat $T/o)"; cat $T/o

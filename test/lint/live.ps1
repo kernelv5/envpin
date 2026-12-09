@@ -32,13 +32,13 @@ $env:ENVPIN_TOKEN=$tok
 & $new ping; "ping exit=$LASTEXITCODE"
 & $new status; "status exit=$LASTEXITCODE"
 & $new status --json | Out-String | ForEach-Object { $_.Length }; "status --json exit=$LASTEXITCODE"
-& $new secrets set --help | Select-String 'Usage|set <'
-foreach ($k in 'OLD_KEY','DB_PASSWORD') { $env:ENVPIN_TOKEN=$tok; & $new secrets set $k "v1-$k" 2>&1 | Select-Object -First 2 }
-& $new secrets set DB_PASSWORD v2 2>&1 | Select-Object -First 2
-& $new secrets set DB_PASSWORD v3 2>&1 | Select-Object -First 2
-"--- history"; & $new secrets history DB_PASSWORD; "exit=$LASTEXITCODE"
-"--- rollback"; & $new secrets rollback DB_PASSWORD --version 2; "exit=$LASTEXITCODE"
-"--- delete OLD_KEY --yes"; & $new secrets delete OLD_KEY --yes; "exit=$LASTEXITCODE"
-"--- delete w/o --yes, no tty"; "" | & $new secrets delete DB_PASSWORD; "exit=$LASTEXITCODE"
+& $new secret set --help | Select-String 'Usage|set <'
+foreach ($k in 'OLD_KEY','DB_PASSWORD') { $env:ENVPIN_TOKEN=$tok; & $new secret set $k "v1-$k" 2>&1 | Select-Object -First 2 }
+& $new secret set DB_PASSWORD v2 2>&1 | Select-Object -First 2
+& $new secret set DB_PASSWORD v3 2>&1 | Select-Object -First 2
+"--- history"; & $new secret history DB_PASSWORD; "exit=$LASTEXITCODE"
+"--- rollback"; & $new secret rollback DB_PASSWORD --version 2; "exit=$LASTEXITCODE"
+"--- delete OLD_KEY --yes"; & $new secret delete OLD_KEY --yes; "exit=$LASTEXITCODE"
+"--- delete w/o --yes, no tty"; "" | & $new secret delete DB_PASSWORD; "exit=$LASTEXITCODE"
 Remove-Item Env:ENVPIN_TOKEN; "--- logout"; & $new logout; "exit=$LASTEXITCODE"; & $new ping; "ping after logout exit=$LASTEXITCODE"
 } finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; "stopped $($p.Id)" }

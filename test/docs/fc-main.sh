@@ -29,19 +29,19 @@ ENVPIN_TOKEN=$ADM ep login >/dev/null 2>&1
 ep user list
 echo "##### docs/ai-agents.md Recommended setup, literal"
 DOC=/path/to/envpin/docs/ai-agents.md
-for l in 'ep workspace new ai-agent' 'ep user add ai-agent' 'ep user grant ai-agent ai-agent --read' 'ep -w ai-agent secrets set DB_PASSWORD --tag backend' 'ep -w ai-agent secrets set STRIPE_KEY --tag stripe' 'ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop"'; do
+for l in 'ep workspace new ai-agent' 'ep user add ai-agent' 'ep user grant ai-agent ai-agent --read' 'ep -w ai-agent secret set DB_PASSWORD --tag backend' 'ep -w ai-agent secret set STRIPE_KEY --tag stripe' 'ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop"'; do
   if grep -q -F -- "$l" "$DOC"; then echo "doc has: $l"; else echo "DOC MISSING LINE: $l"; fi
 done
 ep workspace new ai-agent; echo rc=$?
 ep user add ai-agent; echo rc=$?
 ep user grant ai-agent ai-agent --read; echo rc=$?
-printf 'dbpass-needle-1\n' | ep -w ai-agent secrets set DB_PASSWORD --tag backend; echo rc=$?
-printf 'stripe-needle-2\n' | ep -w ai-agent secrets set STRIPE_KEY --tag stripe; echo rc=$?
+printf 'dbpass-needle-1\n' | ep -w ai-agent secret set DB_PASSWORD --tag backend; echo rc=$?
+printf 'stripe-needle-2\n' | ep -w ai-agent secret set STRIPE_KEY --tag stripe; echo rc=$?
 OUT=$(ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label "claude-code laptop" 2>&1); echo rc=$?
 RO=$(echo "$OUT" | tokof); echo "run-only token len ${#RO}"
 curl -s -X PUT -H "Authorization: Bearer $ADM" -H 'Content-Type: application/json' -d '{"value":"notebody-needle-3","type":"note"}' $BASE/api/v1/workspaces/ai-agent/items/NOTE1 | head -c 120; echo
 ep workspace new staging >/dev/null; ep user grant ai-agent staging --read >/dev/null
-printf 'dbpass-needle-1\n' | ep -w staging secrets set DB_PASSWORD --tag backend >/dev/null
+printf 'dbpass-needle-1\n' | ep -w staging secret set DB_PASSWORD --tag backend >/dev/null
 OUT=$(ep token create --user ai-agent --workspace staging --run-only --ttl 24h --label "claude-code laptop" 2>&1); ROS=$(echo "$OUT" | tokof)
 ep user add bob >/dev/null; ep user grant bob ai-agent --read >/dev/null
 BOB=$(ep token create --user bob 2>&1 | tokof)

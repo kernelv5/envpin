@@ -8,8 +8,8 @@ ep server >"$ROOT/server.out" 2>&1 & SPID=$!; sleep 3
 TOK=$(sed -n 's/^admin_token=//p' "$HOME/.envpin/data/admin-token.txt")
 ep configure --yes >/dev/null; echo "$TOK" | ep login >/dev/null 2>&1
 ep workspace new staging >/dev/null; ep workspace select staging >/dev/null
-ep secrets set DB_PASSWORD s3cr3t-value --tag backend >/dev/null
-ep secrets set LOG_LEVEL debug --plain --tag backend >/dev/null
+ep secret set DB_PASSWORD s3cr3t-value --tag backend >/dev/null
+ep secret set LOG_LEVEL debug --plain --tag backend >/dev/null
 ep user add ai-agent >/dev/null; ep user grant ai-agent staging --read >/dev/null
 AT=$(ep token create --user ai-agent --workspace staging --run-only --ttl 24h --label "claude-code laptop" | grep -o 'epk_[A-Za-z0-9_-]*')
 echo "== MCP snippet: initialize + tools/list with Bearer (token not printed)"
@@ -21,7 +21,7 @@ rm -f "$ENVPIN_CLIENT_CONFIG"
   ENVPIN_WORKSPACE=staging ep run --tag backend -- sh -c 'echo db=$DB_PASSWORD level=$LOG_LEVEL'; echo rc=$?
   ep run --tag backend -- sh -c 'echo db=$DB_PASSWORD'; echo rc=$? )
 echo "-- agent token on workspace 'default' instead"
-ep workspace select default >/dev/null; ep secrets set DB_PASSWORD s3cr3t-value --tag backend >/dev/null
+ep workspace select default >/dev/null; ep secret set DB_PASSWORD s3cr3t-value --tag backend >/dev/null
 ep user grant ai-agent default --read >/dev/null
 AT2=$(ep token create --user ai-agent --workspace default --run-only --ttl 24h | grep -o 'epk_[A-Za-z0-9_-]*')
 ( export ENVPIN_TOKEN=$AT2; ep run --tag backend -- sh -c 'echo db=$DB_PASSWORD'; echo rc=$? )

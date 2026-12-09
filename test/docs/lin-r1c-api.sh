@@ -21,8 +21,8 @@ printf '127.0.0.1\n%s\n' $PORT | ep configure >/dev/null
 ENVPIN_TOKEN=$TOK ep login >/dev/null
 ep workspace new dev >/dev/null; ep workspace new ai-agent >/dev/null
 ep user add ai-agent >/dev/null; ep user grant ai-agent ai-agent --read >/dev/null
-printf '%s' 'agent-db-secret-9' | ep -w ai-agent secrets set DB_PASSWORD >/dev/null
-printf '%s' 'prompt-value-123' | ep -w dev secrets set DB_PASSWORD --tag backend --tag postgres >/dev/null
+printf '%s' 'agent-db-secret-9' | ep -w ai-agent secret set DB_PASSWORD >/dev/null
+printf '%s' 'prompt-value-123' | ep -w dev secret set DB_PASSWORD --tag backend --tag postgres >/dev/null
 ep token create --user ai-agent --workspace ai-agent --run-only --ttl 24h --label qa | grep -o 'epk_[A-Za-z0-9_-]*' > "$T/ro.txt"
 echo "##### api_check.sh"
 bash "$D/api_check.sh" "$S" "$TOK" "$T/ro.txt" "$T/w" "$F" 2>&1 | sed 's/epk_[A-Za-z0-9_-]*/epk_R/g' | cut -c1-210

@@ -4,8 +4,8 @@ param([Parameter(Mandatory)][string]$Exe, [int]$Port = 17761)
 Start-QA $Exe $Port
 try {
   $E = [string][char]27
-  $null = EnvCli @("secrets","set","API_KEY","sk-live-abcdef123456","--tag","backend")
-  $null = EnvCli @("secrets","set","LOG_LEVEL","debug","--plain")
+  $null = EnvCli @("secret","set","API_KEY","sk-live-abcdef123456","--tag","backend")
+  $null = EnvCli @("secret","set","LOG_LEVEL","debug","--plain")
   $null = EnvCli @("workspace","new","dev")
   # ---- tokens
   $r = EnvCli @("token","create","--user","admin","--read-only","--label","ro","--json"); $ro = ($r.Out | ConvertFrom-Json).token; Check "read-only token created" ($ro -like 'epk_*') "$($r.Out)$($r.Err)"
@@ -14,15 +14,15 @@ try {
   $r = EnvCli @("token","create","--user","rw","--workspace","default","--ttl","1s","--label","short","--json"); $short = ($r.Out | ConvertFrom-Json).token
   $roE = @{ ENVPIN_TOKEN = $ro }; $runE = @{ ENVPIN_TOKEN = $run }
   # read-only
-  $r = EnvCli @("secrets","get","API_KEY") $null $roE; Check "read-only get works (masked)" ($r.Out.Trim() -ceq "sk-l********") "$($r.Out)$($r.Err)"
-  $r = EnvCli @("secrets","get","API_KEY") $null @{ ENVPIN_TOKEN = $ro; ENVPIN_SECURITY = "off" }; "  read-only + security off: $($r.Out.Trim()) $($r.Err.Trim())"
+  $r = EnvCli @("secret","get","API_KEY") $null $roE; Check "read-only get works (masked)" ($r.Out.Trim() -ceq "sk-l********") "$($r.Out)$($r.Err)"
+  $r = EnvCli @("secret","get","API_KEY") $null @{ ENVPIN_TOKEN = $ro; ENVPIN_SECURITY = "off" }; "  read-only + security off: $($r.Out.Trim()) $($r.Err.Trim())"
   Check "read-only + security off gets clear (read-only may read)" ($r.Out.Trim() -ceq "sk-live-abcdef123456")
-  $r = EnvCli @("secrets","set","NEW_RO","valuevaluevalue") $null $roE; Check "read-only set denied friendly" ($r.Code -ne 0 -and $r.Err -notmatch 'valuevalue'); "  ro set: $($r.Err.Trim())"
-  $r = EnvCli @("secrets","delete","API_KEY","--yes") $null $roE; Check "read-only delete denied" ($r.Code -ne 0); "  ro del: $($r.Err.Trim())"
-  $r = EnvCli @("secrets","rollback","API_KEY","--version","1") $null $roE; Check "read-only rollback denied" ($r.Code -ne 0); "  ro rb: $($r.Err.Trim())"
+  $r = EnvCli @("secret","set","NEW_RO","valuevaluevalue") $null $roE; Check "read-only set denied friendly" ($r.Code -ne 0 -and $r.Err -notmatch 'valuevalue'); "  ro set: $($r.Err.Trim())"
+  $r = EnvCli @("secret","delete","API_KEY","--yes") $null $roE; Check "read-only delete denied" ($r.Code -ne 0); "  ro del: $($r.Err.Trim())"
+  $r = EnvCli @("secret","rollback","API_KEY","--version","1") $null $roE; Check "read-only rollback denied" ($r.Code -ne 0); "  ro rb: $($r.Err.Trim())"
   $r = EnvCli @("generate","--save","GEN_RO") $null $roE; Check "read-only generate --save denied" ($r.Code -ne 0); "  ro gen: $($r.Err.Trim())"
   # run-only: no values anywhere
-  foreach ($c in @(@("secrets","get","API_KEY"),@("secrets","get","LOG_LEVEL"),@("show"),@("show","--json"),@("secrets","history","API_KEY"),@("secrets","get","API_KEY","--json"),@("copy","API_KEY"))) {
+  foreach ($c in @(@("secret","get","API_KEY"),@("secret","get","LOG_LEVEL"),@("show"),@("show","--json"),@("secret","history","API_KEY"),@("secret","get","API_KEY","--json"),@("copy","API_KEY"))) {
     foreach ($sec in @($null, "off")) {
       $ee = @{ ENVPIN_TOKEN = $run }; if ($sec) { $ee.ENVPIN_SECURITY = $sec }
       $r = EnvCli $c $null $ee
@@ -31,17 +31,17 @@ try {
       "    -> code $($r.Code) out=[$($r.Out.Trim())] err=[$($r.Err.Trim())]"
     }
   }
-  $r = EnvCli @("secrets","get","API_KEY") $null $runE; Check "run-only get: friendly run-only msg" ($r.Err -match 'run-only|ep run')
-  $r = EnvCli @("secrets","set","NEW_RUN","valuevaluevalue") $null $runE; "  run-only set: code $($r.Code) $($r.Err.Trim())"; Check "run-only set denied" ($r.Code -ne 0)
+  $r = EnvCli @("secret","get","API_KEY") $null $runE; Check "run-only get: friendly run-only msg" ($r.Err -match 'run-only|ep run')
+  $r = EnvCli @("secret","set","NEW_RUN","valuevaluevalue") $null $runE; "  run-only set: code $($r.Code) $($r.Err.Trim())"; Check "run-only set denied" ($r.Code -ne 0)
   $r = EnvCli @("notes","edit","x") $null $runE; "  run-only notes edit: code $($r.Code) $($r.Err.Trim())"
   # expired token
   Start-Sleep 2
-  $r = EnvCli @("secrets","get","API_KEY") $null @{ ENVPIN_TOKEN = $short }; Check "expired token friendly" ($r.Code -ne 0 -and $r.Err -match 'login|expired'); "  expired: $($r.Err.Trim())"
+  $r = EnvCli @("secret","get","API_KEY") $null @{ ENVPIN_TOKEN = $short }; Check "expired token friendly" ($r.Code -ne 0 -and $r.Err -match 'login|expired'); "  expired: $($r.Err.Trim())"
   $r = EnvCli @("show") $null @{ ENVPIN_TOKEN = "epk_bogus" }; Check "bogus token friendly" ($r.Code -ne 0 -and $r.Err -match 'login'); "  bogus: $($r.Err.Trim())"
   # no token
   $r = EnvCli @("show") $null @{ ENVPIN_TOKEN = "" ; ENVPIN_CLIENT_CONFIG = "$tmp\nonexistent.yaml" }; Check "not logged in friendly" ($r.Code -ne 0 -and $r.Err -match 'login'); "  nolog: $($r.Err.Trim())"
   # server down
-  $r = EnvCli @("secrets","get","API_KEY") $null @{ ENVPIN_SERVER = "http://127.0.0.1:1" }; Check "server down friendly" ($r.Code -ne 0 -and $r.Err -match 'reach|connect|server'); "  down: $($r.Err.Trim())"
+  $r = EnvCli @("secret","get","API_KEY") $null @{ ENVPIN_SERVER = "http://127.0.0.1:1" }; Check "server down friendly" ($r.Code -ne 0 -and $r.Err -match 'reach|connect|server'); "  down: $($r.Err.Trim())"
   # ---- hostile values
   $hostile = @(
     @("H_QUOTES", "pa'ss`"word`$HOME``x`n;rm -rf /"),
@@ -54,12 +54,12 @@ try {
   $off = @{ ENVPIN_SECURITY = "off" }
   foreach ($h in $hostile) {
     $k, $v = $h
-    $r = EnvCli @("secrets","set",$k,$v); Check "hostile set $k" ($r.Code -eq 0) "$($r.Out)$($r.Err)"
-    $g = EnvCli @("secrets","get",$k) $null $off
+    $r = EnvCli @("secret","set",$k,$v); Check "hostile set $k" ($r.Code -eq 0) "$($r.Out)$($r.Err)"
+    $g = EnvCli @("secret","get",$k) $null $off
     $got = $g.Out -replace "\r?\n$", ""
     Check "hostile roundtrip arg $k (security off)" ($got -ceq $v ) "got=[$got]"
-    $k2 = "${k}_STDIN"; $r = EnvCli @("secrets","set",$k2) ($v -replace "[\r\n].*","") ; 
-    $j = (EnvCli @("secrets","get",$k,"--json") $null $off).Out | ConvertFrom-Json; Check "hostile json roundtrip $k" ($j.value -ceq $v) "got=[$($j.value)]"
+    $k2 = "${k}_STDIN"; $r = EnvCli @("secret","set",$k2) ($v -replace "[\r\n].*","") ; 
+    $j = (EnvCli @("secret","get",$k,"--json") $null $off).Out | ConvertFrom-Json; Check "hostile json roundtrip $k" ($j.value -ceq $v) "got=[$($j.value)]"
   }
   $r = EnvCli @("show"); "---- hostile show ----"; $r.Out
   Check "show with newline value: single line per item" (($r.Out -split "`n" | ? { $_ -match '^H_NEWLINE\s' }).Count -eq 1)
@@ -67,26 +67,26 @@ try {
   $r = EnvCli @("show") $null $off; "---- hostile show (security off) ----"; $r.Out
   Check "show security off: no raw ESC in output (value sanitized)" ($r.Out -notmatch [regex]::Escape($E)) "ESC reaches terminal"
   Check "show security off: newline value one row" (($r.Out -split "`n" | ? { $_ -match '^H_NEWLINE\s' }).Count -eq 1)
-  $r = EnvCli @("secrets","get","H_ANSI") $null $off; Check "get security off ANSI: raw ESC printed? (info)" $true; "  get ANSI raw ESC present: $($r.Out.Contains($E))"
+  $r = EnvCli @("secret","get","H_ANSI") $null $off; Check "get security off ANSI: raw ESC printed? (info)" $true; "  get ANSI raw ESC present: $($r.Out.Contains($E))"
   # ANSI in desc / tags / key (key is validated; desc and tags are free)
-  $r = EnvCli @("secrets","set","ANSI_META","metavaluemetavalue","--desc","$E[31mdescRED$E[0m"); "  set ansi meta code $($r.Code) $($r.Err.Trim())"
+  $r = EnvCli @("secret","set","ANSI_META","metavaluemetavalue","--desc","$E[31mdescRED$E[0m"); "  set ansi meta code $($r.Code) $($r.Err.Trim())"
   $r = EnvCli @("show"); Check "show: ANSI in tags sanitized" ($r.Out -notmatch [regex]::Escape($E)) ($r.Out)
   $r = EnvCli @("show","--search","descRED"); Check "show --search ANSI desc: no raw ESC" ($r.Out -notmatch [regex]::Escape($E)); $r.Out
-  foreach ($c in @(@("secrets","get","ANSI_META"),@("secrets","history","ANSI_META"),@("secrets","set","ANSI_META","anothervalue1234"),@("secrets","delete","ANSI_META","--yes"))) {
+  foreach ($c in @(@("secret","get","ANSI_META"),@("secret","history","ANSI_META"),@("secret","set","ANSI_META","anothervalue1234"),@("secret","delete","ANSI_META","--yes"))) {
     $r = EnvCli $c; Check ("no raw ESC: " + ($c -join ' ')) (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) "$($r.Out)$($r.Err)"
   }
   # error messages carrying hostile key echo?
-  $r = EnvCli @("secrets","get","$E[31mBAD"); Check "error with ESC in key arg: sanitized" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
-  $r = EnvCli @("secrets","set","$E[31mBAD","valuevaluevalue"); Check "set ESC key: sanitized in error" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
-  $r = EnvCli @("secrets","history","$E[31mBAD"); Check "history ESC key: sanitized in error" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
+  $r = EnvCli @("secret","get","$E[31mBAD"); Check "error with ESC in key arg: sanitized" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
+  $r = EnvCli @("secret","set","$E[31mBAD","valuevaluevalue"); Check "set ESC key: sanitized in error" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
+  $r = EnvCli @("secret","history","$E[31mBAD"); Check "history ESC key: sanitized in error" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
   $r = EnvCli @("generate","--save","$E[31mBAD"); Check "generate --save ESC key: sanitized in error" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
-  $r = EnvCli @("secrets","set","K","valuevaluevalue","--workspace","$E[31mws"); Check "ESC in workspace name: sanitized" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
+  $r = EnvCli @("secret","set","K","valuevaluevalue","--workspace","$E[31mws"); Check "ESC in workspace name: sanitized" (($r.Out + $r.Err) -notmatch [regex]::Escape($E)) ($r.Err)
   # ---- size
   $mb = "m" * 1048576
-  $r = EnvCli @("secrets","set","ONE_MB") $mb; Check "1 MB via stdin accepted" ($r.Code -eq 0) "$($r.Err.Substring(0,[Math]::Min(200,$r.Err.Length)))"
+  $r = EnvCli @("secret","set","ONE_MB") $mb; Check "1 MB via stdin accepted" ($r.Code -eq 0) "$($r.Err.Substring(0,[Math]::Min(200,$r.Err.Length)))"
   $mb1 = "m" * 1048577
-  $r = EnvCli @("secrets","set","OVER_MB") $mb1; Check "1MB+1 rejected cleanly" ($r.Code -ne 0 -and $r.Err.Length -gt 0 -and $r.Err.Length -lt 500) "code=$($r.Code) err=$($r.Err.Substring(0,[Math]::Min(300,$r.Err.Length)))"; "  over: $($r.Err.Trim())"
-  $r = EnvCli @("secrets","get","OVER_MB"); Check "over-limit not stored" ($r.Code -ne 0)
+  $r = EnvCli @("secret","set","OVER_MB") $mb1; Check "1MB+1 rejected cleanly" ($r.Code -ne 0 -and $r.Err.Length -gt 0 -and $r.Err.Length -lt 500) "code=$($r.Code) err=$($r.Err.Substring(0,[Math]::Min(300,$r.Err.Length)))"; "  over: $($r.Err.Trim())"
+  $r = EnvCli @("secret","get","OVER_MB"); Check "over-limit not stored" ($r.Code -ne 0)
   $r = EnvCli @("show","--search",("z" * 20000)); "  huge search: code $($r.Code) $($r.Err.Trim().Substring(0,[Math]::Min(150,$r.Err.Trim().Length)))"
   # ---- generate
   foreach ($n in 8, 32, 64, 128) {
@@ -105,21 +105,21 @@ try {
   # --save
   $r = EnvCli @("generate","--save","GEN_ONE","--length","40"); "  save out: $($r.Out.Trim())"
   Check "generate --save succeeded" ($r.Code -eq 0 -and $r.Out -match 'GEN_ONE')
-  $pw = (EnvCli @("secrets","get","GEN_ONE") $null $off).Out.Trim()
+  $pw = (EnvCli @("secret","get","GEN_ONE") $null $off).Out.Trim()
   Check "generate --save stored 40 chars" ($pw.Length -eq 40) $pw.Length
   Check "generate --save never prints password" (($r.Out + $r.Err) -notmatch [regex]::Escape($pw))
   $r = EnvCli @("generate","--save","GEN_ONE","--json"); Check "generate --save --json no password" (($r.Out + $r.Err) -notmatch [regex]::Escape($pw) -and $r.Out -notmatch '"password"') $r.Out
-  $pw2 = (EnvCli @("secrets","get","GEN_ONE") $null $off).Out.Trim(); Check "generate --save replaces (new version)" ($pw2 -ne $pw -and $pw2.Length -eq 32)
-  $null = EnvCli @("secrets","set","GEN_META","orig12345678","--tag","t1","--desc","dd","--expires","2099-01-01")
-  $null = EnvCli @("generate","--save","GEN_META"); $j = (EnvCli @("secrets","get","GEN_META","--json")).Out | ConvertFrom-Json
+  $pw2 = (EnvCli @("secret","get","GEN_ONE") $null $off).Out.Trim(); Check "generate --save replaces (new version)" ($pw2 -ne $pw -and $pw2.Length -eq 32)
+  $null = EnvCli @("secret","set","GEN_META","orig12345678","--tag","t1","--desc","dd","--expires","2099-01-01")
+  $null = EnvCli @("generate","--save","GEN_META"); $j = (EnvCli @("secret","get","GEN_META","--json")).Out | ConvertFrom-Json
   Check "generate --save keeps tags/desc/expiry" (($j.tags -join ",") -eq "t1" -and $j.description -eq "dd" -and $j.expires_at -match '2099-01-02|2099-01-01') ($j | ConvertTo-Json -Compress)
   $r = EnvCli @("generate","--save","bad key!"); Check "generate --save invalid key" ($r.Code -ne 0)
-  $r = EnvCli @("generate","--save","GEN_WS","-w","dev"); Check "generate --save --workspace" ($r.Code -eq 0 -and (EnvCli @("secrets","get","GEN_WS","-w","dev")).Code -eq 0)
+  $r = EnvCli @("generate","--save","GEN_WS","-w","dev"); Check "generate --save --workspace" ($r.Code -eq 0 -and (EnvCli @("secret","get","GEN_WS","-w","dev")).Code -eq 0)
   $r = EnvCli @("generate","--save","GEN_PLAIN","--plain"); Check "generate --plain unknown flag rejected (not in spec)" ($r.Code -ne 0)
   # server logs / audit no values
   $sl = (Get-Content "$tmp\s.out","$tmp\s.err" -Raw) -join ""
   Check "server stdout/stderr no clear values" ($sl -notmatch 'sk-live-abcdef123456' -and $sl -notmatch $pw2)
-  Check "audit: secrets get/delete etc. logged" $true
+  Check "audit: secret get/delete etc. logged" $true
 } finally {
   Stop-QA
 }

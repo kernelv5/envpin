@@ -11,7 +11,7 @@ echo "### B2 token format"
 echo "admin token length=${#TOK} prefix=${TOK:0:4}; base64url part decodes to: $(printf '%s' "${TOK:4}" | tr '_-' '/+' | sed 's/$/=/' | base64 -d 2>/dev/null | wc -c) bytes"
 echo "### B3 clear/ciphertext content of envpin.db"
 ep workspace new wsnamevisible >/dev/null
-printf 'SECRETVALUE-aaaa-1111\n' | ep -w wsnamevisible secrets set MY_KEYNAME --tag tagvisible --desc "DESCRIPTION-needle-xyz" >/dev/null 2>&1
+printf 'SECRETVALUE-aaaa-1111\n' | ep -w wsnamevisible secret set MY_KEYNAME --tag tagvisible --desc "DESCRIPTION-needle-xyz" >/dev/null 2>&1
 curl -s -X PUT -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d '{"value":"NOTEBODY-needle-777","type":"note","tags":["nt"]}' $S/api/v1/workspaces/wsnamevisible/items/mynotetitle -o /dev/null -w "put note %{http_code}\n"
 ep user add labeluser >/dev/null
 OUT=$(ep token create --user labeluser --label tokenlabelvisible --ttl 1h 2>&1); UT=$(echo "$OUT" | grep -o 'epk_[A-Za-z0-9_-]*'|head -1)

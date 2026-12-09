@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 . "$(dirname "$0")/fa-lib.sh"; fa_init
 fa_start_server
-setv() { printf '%s\n' "$2" | ep secrets set "$1" "${@:3}" >/dev/null 2>&1; }
+setv() { printf '%s\n' "$2" | ep secret set "$1" "${@:3}" >/dev/null 2>&1; }
 setv LONGSEC 'longsecret-Value-12345'
 setv FOURB 'abcd'
 setv THREEB 'xyz'

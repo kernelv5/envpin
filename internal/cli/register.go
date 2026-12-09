@@ -14,7 +14,7 @@ func addShowSubcommands(show *cobra.Command) {
 	}
 }
 
-// `secrets` is owned by T10 (set/get/delete/history/rollback); T11 adds `secrets load|unload`.
+// `secret` is owned by T10 (set/get/delete/history/rollback); T11 adds `secret load|unload`.
 var secretsSubRegistry []func() *cobra.Command
 
 func registerSecretsSub(fn func() *cobra.Command) {

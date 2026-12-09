@@ -15,7 +15,7 @@ sleep 2
 TOK=$(sed -n 's/^admin_token=//p' "$HOME/.envpin/data/admin-token.txt")
 printf '127.0.0.1\n%s\n' $PORT | ep configure >/dev/null
 ENVPIN_TOKEN=$TOK ep login >/dev/null
-printf '%s' 'p@ss-w0rd-long-enough' | ep secrets set DB_PASSWORD >/dev/null
+printf '%s' 'p@ss-w0rd-long-enough' | ep secret set DB_PASSWORD >/dev/null
 echo "outer PATH=$PATH"
 echo "--- bash, hook"
 bash -c 'eval "$(ep shell init bash)"; ep run -- sh -c "echo PATH=\$PATH; command -v base64"'
@@ -26,4 +26,4 @@ zsh -c 'ep run -- sh -c "echo PATH=\$PATH; command -v base64"'
 echo "--- zsh, base64 itself"
 zsh -c 'command -v base64; printf %s abc | base64'
 echo "--- zsh, env var named path (zsh ties path to PATH)"
-zsh -c 'eval "$(ep shell init zsh)"; ep secrets set GOOD v1234567890 --plain >/dev/null; ep run -- sh -c "echo \$GOOD"'
+zsh -c 'eval "$(ep shell init zsh)"; ep secret set GOOD v1234567890 --plain >/dev/null; ep run -- sh -c "echo \$GOOD"'

@@ -68,7 +68,7 @@ func TestGetSanitizesForTerminalAndMaskedOutput(t *testing.T) {
 			} else {
 				t.Setenv("ENVPIN_SECURITY", "")
 			}
-			out, errs := t10Must(t, "", "secrets", "get", tt.key)
+			out, errs := t10Must(t, "", "secret", "get", tt.key)
 			if out != tt.want {
 				t.Errorf("stdout = %q, want %q", out, tt.want)
 			}
@@ -84,7 +84,7 @@ func TestGetSanitizesForTerminalAndMaskedOutput(t *testing.T) {
 	// --json is always exact.
 	t10StdoutTTY(t, true)
 	t.Setenv("ENVPIN_SECURITY", "off")
-	out, _ := t10Must(t, "", "secrets", "get", "H_ESC", "--json")
+	out, _ := t10Must(t, "", "secret", "get", "H_ESC", "--json")
 	var it wire.Item
 	t10JSON(t, out, &it)
 	if it.Value != escSensitive {
@@ -103,7 +103,7 @@ func TestShowAndHistorySanitizeValues(t *testing.T) {
 		t10StdoutTTY(t, tty)
 		for _, off := range []string{"", "off"} {
 			t.Setenv("ENVPIN_SECURITY", off)
-			for _, args := range [][]string{{"show"}, {"secrets", "history", "H_ESC"}, {"show", "--type", "note"}} {
+			for _, args := range [][]string{{"show"}, {"secret", "history", "H_ESC"}, {"show", "--type", "note"}} {
 				out, errs := t10Must(t, "", args...)
 				if !noControl(out) || !noControl(errs) {
 					t.Errorf("tty=%v security=%q %v: control characters in output:\n%q", tty, off, args, out)
@@ -135,7 +135,7 @@ func TestShowAndHistorySanitizeValues(t *testing.T) {
 	if !found {
 		t.Errorf("show --json lost the exact value:\n%s", out)
 	}
-	out, _ = t10Must(t, "", "secrets", "history", "H_ESC", "--json")
+	out, _ = t10Must(t, "", "secret", "history", "H_ESC", "--json")
 	var vs wire.Versions
 	t10JSON(t, out, &vs)
 	if len(vs.Versions) != 2 || vs.Versions[1].Value != escSensitive {

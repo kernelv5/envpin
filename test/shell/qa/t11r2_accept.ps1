@@ -123,8 +123,8 @@ Chk 'C2 load with a tag nobody has => 0 loaded, no ENVPIN_LOADED' (-not $r.M['L'
 
 ############ Criterion 3 ############
 $sync = "$Work\sync-$([guid]::NewGuid().ToString('n'))"; New-Item -ItemType Directory $sync | Out-Null
-$codeA = 'M A0 (ep secrets get ACC_SHOWME); "y" | ep security off; M ARC $LASTEXITCODE; M A_SEC (EV ENVPIN_SECURITY); New-Item "' + $sync + '\a.ready" -ItemType File | Out-Null; $t=0; while (-not (Test-Path "' + $sync + '\b.done") -and $t -lt 300) { Start-Sleep -Milliseconds 100; $t++ }; M A_GET (ep secrets get ACC_SHOWME); M A_SHOW ((ep show --tag s) -join " / "); ep security on; M A_SEC_ON (EV ENVPIN_SECURITY); M A_GET_ON (ep secrets get ACC_SHOWME)'
-$codeB = 'M B0 (ep secrets get ACC_SHOWME); New-Item "' + $sync + '\b.started" -ItemType File | Out-Null; $t=0; while (-not (Test-Path "' + $sync + '\a.ready") -and $t -lt 300) { Start-Sleep -Milliseconds 100; $t++ }; M B_SEC (EV ENVPIN_SECURITY); M B_GET (ep secrets get ACC_SHOWME); M B_SHOW ((ep show --tag s) -join " / "); New-Item "' + $sync + '\b.done" -ItemType File | Out-Null'
+$codeA = 'M A0 (ep secret get ACC_SHOWME); "y" | ep security off; M ARC $LASTEXITCODE; M A_SEC (EV ENVPIN_SECURITY); New-Item "' + $sync + '\a.ready" -ItemType File | Out-Null; $t=0; while (-not (Test-Path "' + $sync + '\b.done") -and $t -lt 300) { Start-Sleep -Milliseconds 100; $t++ }; M A_GET (ep secret get ACC_SHOWME); M A_SHOW ((ep show --tag s) -join " / "); ep security on; M A_SEC_ON (EV ENVPIN_SECURITY); M A_GET_ON (ep secret get ACC_SHOWME)'
+$codeB = 'M B0 (ep secret get ACC_SHOWME); New-Item "' + $sync + '\b.started" -ItemType File | Out-Null; $t=0; while (-not (Test-Path "' + $sync + '\a.ready") -and $t -lt 300) { Start-Sleep -Milliseconds 100; $t++ }; M B_SEC (EV ENVPIN_SECURITY); M B_GET (ep secret get ACC_SHOWME); M B_SHOW ((ep show --tag s) -join " / "); New-Item "' + $sync + '\b.done" -ItemType File | Out-Null'
 $cb = Start-Case $codeB; $ca = Start-Case $codeA
 if (-not $ca.P.WaitForExit(120000)) { $ca.P.Kill() }; if (-not $cb.P.WaitForExit(120000)) { $cb.P.Kill() }
 $oa = $ca.So.Result; $ob = $cb.So.Result; $ma = Parse-M $oa; $mb = Parse-M $ob
@@ -132,7 +132,7 @@ Chk 'C3 default: get masks (first 4 + 8 stars) in shell A before off' ($ma['A0']
 Chk 'C3 shell A: security off (confirmed by piped y) reveals clear value to get and show; env var off' ($ma['A_GET'] -ceq 'showme-secret-value-123' -and $ma['A_SHOW'] -match 'showme-secret-value-123' -and $ma['A_SEC'] -eq 'off' -and $ma['ARC'] -eq '0') "get=$($ma['A_GET']) show=$($ma['A_SHOW']) sec=$($ma['A_SEC']) rc=$($ma['ARC']) err=$($ca.Se.Result)"
 Chk 'C3 concurrent shell B (same kind, open at the same time) stays masked and has no ENVPIN_SECURITY' ($mb['B_GET'] -ceq 'show********' -and -not $mb['B_SEC'] -and $mb['B_SHOW'] -notmatch 'showme-secret-value-123' -and $mb['B_SHOW'] -match 'show\*{8}') "B_GET=$($mb['B_GET']) B_SEC=$($mb['B_SEC']) B_SHOW=$($mb['B_SHOW']) B0=$($mb['B0'])"
 Chk 'C3 shell A: security on restores masking' ($ma['A_GET_ON'] -ceq 'show********' -and -not $ma['A_SEC_ON']) "on=$($ma['A_GET_ON']) sec=$($ma['A_SEC_ON'])"
-$r = Run-Case 'M NEWSEC (EV ENVPIN_SECURITY); ep secrets get ACC_SHOWME; ep show --tag s'
+$r = Run-Case 'M NEWSEC (EV ENVPIN_SECURITY); ep secret get ACC_SHOWME; ep show --tag s'
 Chk 'C3 a NEW shell afterwards starts masked (get and show; table has no clear value)' (-not $r.M['NEWSEC'] -and $r.Out -match '(?m)^show\*{8}\r?$' -and $r.Out -notmatch 'showme-secret-value-123' -and $r.Out -match 'show\*{8}') $r.Out
 $r = Run-Case 'ep security off; M RC $LASTEXITCODE; M SEC (EV ENVPIN_SECURITY)' "n`n"
 Chk 'C3 security off declined: stays masked, rc!=0, warning printed' (-not $r.M['SEC'] -and $r.M['RC'] -ne '0' -and $r.Err -match 'WARNING') "rc=$($r.M['RC']) $($r.Err)"
@@ -170,7 +170,7 @@ foreach ($x in @(@('with --', $r1), @('without --', $r))) {
   Chk "C6 run-only ($($x[0])): redaction markers on both stdout and stderr" ($x[1].Out -match 'REDACTED:ACC_RUN_SPLIT' -and $x[1].Err -match 'REDACTED:ACC_RUN_SPLIT') "out=$($x[1].Out) err=$($x[1].Err)"
 }
 Write-Host "   INFO per-line echo of a multi-line secret: leftover mlline lines=$(@(($r1.Out + "`n" + $r1.Err) -split "`r?`n" | ? { $_ -match 'mlline[123]-' }).Count)"
-$r = Run-Case 'ep secrets get ACC_SHOWME; M G $LASTEXITCODE; ep load --tag s; M L $LASTEXITCODE; ep show --tag s; M S $LASTEXITCODE; ep security off --yes; ep secrets get ACC_SHOWME; M G2 $LASTEXITCODE' -tok $RT
+$r = Run-Case 'ep secret get ACC_SHOWME; M G $LASTEXITCODE; ep load --tag s; M L $LASTEXITCODE; ep show --tag s; M S $LASTEXITCODE; ep security off --yes; ep secret get ACC_SHOWME; M G2 $LASTEXITCODE' -tok $RT
 Chk 'C6 run-only: get/load/show never yield the value (incl. after security off)' (($r.Out + $r.Err) -notmatch 'showme-secret-value-123' -and $r.M['G'] -ne '0' -and $r.M['L'] -ne '0') "G=$($r.M['G']) L=$($r.M['L']) S=$($r.M['S']) out=$($r.Out) err=$($r.Err)"
 $r = Run-Case 'ep run --tag run cmd /c "echo %ENVPIN_TOKEN%"' -tok $RT
 Chk 'C6 run-only: the token itself is redacted from run output (D19)' (($r.Out + $r.Err) -notmatch [regex]::Escape($RT) -and $r.Out -match 'REDACTED') "out=$($r.Out)"

@@ -22,7 +22,7 @@ try {
   $tok = ((Get-Content $tf) | Where-Object { $_ -like 'admin_token=*' }) -replace '^admin_token=',''
   "127.0.0.1`n$port`n" | & ep configure | Out-Null
   $env:ENVPIN_TOKEN = $tok; & ep login | Out-Null; Remove-Item Env:ENVPIN_TOKEN
-  'pv-ps' | & ep secrets set PSV --plain | Out-Null
+  'pv-ps' | & ep secret set PSV --plain | Out-Null
   $ver = $PSVersionTable.PSVersion.ToString(); "== PowerShell $ver"
   # the fence, verbatim from docs/cli.md
   $doc = Get-Content (Join-Path $repo 'docs\cli.md') -Raw
@@ -34,7 +34,7 @@ try {
   Invoke-Expression $fence
   "envpin is: " + (Get-Command ep).CommandType
   & ep load; "load rc ok; PSV=$env:PSV"
-  & ep secrets get NOPE 2>&1 | Out-Null; "LASTEXITCODE after failure: $LASTEXITCODE"
+  & ep secret get NOPE 2>&1 | Out-Null; "LASTEXITCODE after failure: $LASTEXITCODE"
 } finally {
   if ($sp -and -not $sp.HasExited) { Stop-Process -Id $sp.Id -Force }
   Start-Sleep -Milliseconds 800

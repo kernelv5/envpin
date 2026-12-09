@@ -27,7 +27,7 @@ C "ep ping"; ep ping; R
 echo "INSTALL->PING SECONDS (excluding download): $(echo "$(date +%s.%N) - $T0" | bc)"
 eval "$(ep shell init $SH)"
 echo "hook: $(type ep | head -1)"
-C "secrets set DB_PASSWORD s3cr3t-value --tag backend"; ep secrets set DB_PASSWORD s3cr3t-value --tag backend; R
+C "secret set DB_PASSWORD s3cr3t-value --tag backend"; ep secret set DB_PASSWORD s3cr3t-value --tag backend; R
 C "load --tag backend"; ep load --tag backend; R
 echo "DB_PASSWORD in shell: [$DB_PASSWORD]"
 C "unload"; ep unload; R
@@ -36,13 +36,13 @@ cd "$ROOT/work"
 C "workspace new staging"; ep workspace new staging; R
 C "workspace select staging"; ep workspace select staging; R
 C "workspace list"; ep workspace list; R
-C "secrets set API_KEY"; ep secrets set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key"; R
-C "secrets set LOG_LEVEL --plain"; ep secrets set LOG_LEVEL debug --plain --tag backend; R
-C "secrets set DB_PASSWORD staging"; ep secrets set DB_PASSWORD s3cr3t-value --tag backend --tag postgres; R
-C "secrets set API_KEY v2"; ep secrets set API_KEY s3cr3t-value-2 --tag backend --tag stripe; R
-C "secrets get API_KEY"; ep secrets get API_KEY; R
-C "secrets history API_KEY"; ep secrets history API_KEY; R
-C "secrets rollback API_KEY --version 2"; ep secrets rollback API_KEY --version 2; R
+C "secret set API_KEY"; ep secret set API_KEY s3cr3t-value --tag backend --tag stripe --expires 2027-01-31 --desc "Stripe live key"; R
+C "secret set LOG_LEVEL --plain"; ep secret set LOG_LEVEL debug --plain --tag backend; R
+C "secret set DB_PASSWORD staging"; ep secret set DB_PASSWORD s3cr3t-value --tag backend --tag postgres; R
+C "secret set API_KEY v2"; ep secret set API_KEY s3cr3t-value-2 --tag backend --tag stripe; R
+C "secret get API_KEY"; ep secret get API_KEY; R
+C "secret history API_KEY"; ep secret history API_KEY; R
+C "secret rollback API_KEY --version 2"; ep secret rollback API_KEY --version 2; R
 C "show --type secret --tag backend"; ep show --type secret --tag backend; R
 C "show --search db"; ep show --search db; R
 C "load --tag backend --tag postgres"; ep load --tag backend --tag postgres; R
@@ -82,7 +82,7 @@ export ENVPIN_TOKEN=$AT
 C "Route B without ENVPIN_WORKSPACE"; ep run --tag backend -- npm test; R
 export ENVPIN_WORKSPACE=staging
 C "Route B with ENVPIN_WORKSPACE=staging"; ep run --tag backend -- npm test; R
-C "agent secrets get"; ep secrets get DB_PASSWORD; R
+C "agent secret get"; ep secret get DB_PASSWORD; R
 C "agent load"; ep load --tag backend; R
 unset ENVPIN_TOKEN ENVPIN_WORKSPACE
 echo "TOTAL numbered: $N nonzero rc: $BAD"

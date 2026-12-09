@@ -16,11 +16,11 @@ for k in ("ENVPIN_SECURITY", "ENVPIN_LOADED", "ENVPIN_HOOK", "ENVPIN_TOKEN"):
     base.pop(k, None)
 
 def setsecret(k, v):
-    subprocess.run([Q + "/bin/ep", "-w", "dev", "secrets", "set", k, "--tag", "res"], input=v + "\n",
+    subprocess.run([Q + "/bin/ep", "-w", "dev", "secret", "set", k, "--tag", "res"], input=v + "\n",
                    text=True, env=base, capture_output=True)
 
 def delsecret(k):
-    subprocess.run([Q + "/bin/ep", "-w", "dev", "secrets", "delete", k, "--yes"], input="", text=True, env=base,
+    subprocess.run([Q + "/bin/ep", "-w", "dev", "secret", "delete", k, "--yes"], input="", text=True, env=base,
                    capture_output=True)
 
 secrets = {

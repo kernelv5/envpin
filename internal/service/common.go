@@ -21,8 +21,8 @@ import (
 
 // Service identity.
 const (
-	Name         = "envpin"            // systemd unit / Windows service name
-	DisplayName  = "ep secrets server" // Windows display name
+	Name         = "envpin"        // systemd unit / Windows service name
+	DisplayName  = "envpin server" // Windows display name
 	Description  = "envpin self-hosted secrets server (encrypted store, REST API, web UI, MCP endpoint)"
 	LaunchdLabel = "dev.envpin.server"
 )
@@ -265,7 +265,7 @@ func RenderSystemdUnit(p *Plan, system bool, user string) string {
 		words = append(words, systemdQuote(a, true))
 	}
 	w("[Unit]\n")
-	w("Description=ep secrets server\n")
+	w("Description=envpin server\n")
 	w("Documentation=https://github.com/kernelv5/envpin\n")
 	if system {
 		w("After=network-online.target\n")

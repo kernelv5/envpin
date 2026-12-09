@@ -8,31 +8,31 @@
 
 __envpin_hooked() {
   emulate -L zsh
-  local __et_skip=0 __et_n=0 __et_cmd='' __et_sub='' __et_a=''
-  for __et_a in "$@"; do
-    if [ "$__et_skip" = 1 ]; then
-      __et_skip=0
+  local __ep_skip=0 __ep_n=0 __ep_cmd='' __ep_sub='' __ep_a=''
+  for __ep_a in "$@"; do
+    if [ "$__ep_skip" = 1 ]; then
+      __ep_skip=0
       continue
     fi
-    case "$__et_a" in
+    case "$__ep_a" in
       --) break ;;
       -h|--help) return 1 ;;
-      -w|--workspace) __et_skip=1 ;;
+      -w|--workspace) __ep_skip=1 ;;
       -*) ;;
       *)
-        __et_n=$((__et_n + 1))
-        if [ "$__et_n" = 1 ]; then
-          __et_cmd=$__et_a
-        elif [ "$__et_n" = 2 ]; then
-          __et_sub=$__et_a
+        __ep_n=$((__ep_n + 1))
+        if [ "$__ep_n" = 1 ]; then
+          __ep_cmd=$__ep_a
+        elif [ "$__ep_n" = 2 ]; then
+          __ep_sub=$__ep_a
         fi
         ;;
     esac
   done
-  case "$__et_cmd" in
+  case "$__ep_cmd" in
     load|unload|security) return 0 ;;
-    secret|secrets)
-      case "$__et_sub" in
+    secret)
+      case "$__ep_sub" in
         load|unload) return 0 ;;
       esac
       ;;
@@ -43,14 +43,14 @@ __envpin_hooked() {
 ep() {
   emulate -L zsh
   if __envpin_hooked "$@"; then
-    local __et_out='' __et_rc=0 __et_vars=''
+    local __ep_out='' __ep_rc=0 __ep_vars=''
     # Names (never values) of every shell variable, so load can skip the ones you did not export.
-    __et_vars="${(kj:,:)parameters}"
-    __et_out=$(ENVPIN_HOOK=zsh ENVPIN_SHELLVARS="$__et_vars" command ep "$@") || __et_rc=$?
-    if [ "$__et_rc" -eq 0 ] && [ -n "$__et_out" ]; then
-      eval "$__et_out"
+    __ep_vars="${(kj:,:)parameters}"
+    __ep_out=$(ENVPIN_HOOK=zsh ENVPIN_SHELLVARS="$__ep_vars" command ep "$@") || __ep_rc=$?
+    if [ "$__ep_rc" -eq 0 ] && [ -n "$__ep_out" ]; then
+      eval "$__ep_out"
     fi
-    return "$__et_rc"
+    return "$__ep_rc"
   fi
   command ep "$@"
 }
